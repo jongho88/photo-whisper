@@ -176,6 +176,10 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
         <button class="chip" data-m="glow" aria-pressed="true" data-t="mGlow"></button>
         <button class="chip" data-m="zoom" aria-pressed="false" data-t="mZoom"></button>
         <button class="chip" data-m="breath" aria-pressed="false" data-t="mBreath"></button>
+        <button class="chip" data-m="develop" aria-pressed="false" data-t="mDevelop"></button>
+        <button class="chip" data-m="color" aria-pressed="false" data-t="mColor"></button>
+        <button class="chip" data-m="petals" aria-pressed="false" data-t="mPetals"></button>
+        <button class="chip" data-m="snow" aria-pressed="false" data-t="mSnow"></button>
       </div>
     </div>
 
@@ -243,7 +247,7 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
 
 <script>
 const $=id=>document.getElementById(id);
-const APP_VERSION='1.6',APP_DATE='2026.12.02';
+const APP_VERSION='1.7',APP_DATE='2026.12.02';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function toast(msg,ms=2800){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms);}
 
@@ -254,7 +258,7 @@ ko:{lead:'사진 한 장에 10초의 목소리를.\n평소에 못 했던 말을 
  recIdle:'버튼을 누르고 말하세요. 10초가 되면 저절로 멈춰요.',recOn:'듣고 있어요… 다 말하면 버튼을 한 번 더 눌러요.',recShort:'너무 짧아요. 다시 눌러서 말해 주세요.',
  recDone:'녹음됐어요. 다시 누르면 새로 녹음해요.',noMic:'이 화면에서는 마이크를 쓸 수 없어요. 미리 녹음해 둔 파일을 "녹음 파일 고르기"로 넣어 주세요.',noRec:'이 브라우저는 녹음을 지원하지 않아요.',
  listen:'▶ 들어보기',stop:'■ 멈추기',sec:'초',audioIn:'음성 파일을 넣었어요.',audioLong:'10초보다 길어서 앞 10초만 담아요.',
- s3:'3. 사진이 살아나는 방식',mGlow:'빛이 번지기',mZoom:'천천히 다가가기',mBreath:'목소리에 맞춰 숨쉬기',
+ s3:'3. 사진이 살아나는 방식',mGlow:'빛이 번지기',mDevelop:'사진이 현상되기',mColor:'흑백에서 컬러로',mPetals:'꽃잎 날리기',mSnow:'눈 내리기',mZoom:'천천히 다가가기',mBreath:'목소리에 맞춰 숨쉬기',
  s4:'4. 사진 아래 손글씨',capLabel:'흰 여백에 손글씨로 새겨져요',fromLabel:'보내는 사람',capDefault:'늘 고맙고, 많이 사랑한다',fromDefault:'아빠',
  needPhoto:'사진을 먼저 골라 주세요',needVoice:'목소리를 녹음해 주세요',print:'사진 인화하기',printing:'인화하는 중…',printed:'소리사진이 나왔어요',
  doneTitle:'완성',sendMail:'이메일로 보내기',saveFile:'파일에 저장',preview:'▶ 미리 들어보기',makeAgain:'새로 만들기',
@@ -273,7 +277,7 @@ en:{lead:'Ten seconds of your voice inside one photo.\nSay what you never quite 
  recIdle:'Tap the button and speak. It stops by itself at 10 seconds.',recOn:'Listening… tap again when you are done.',recShort:'Too short. Tap and try again.',
  recDone:'Recorded. Tap again to record over it.',noMic:'The microphone is not available here. Use "Choose an audio file" instead.',noRec:'This browser cannot record audio.',
  listen:'▶ Listen',stop:'■ Stop',sec:'s',audioIn:'Audio file added.',audioLong:'Longer than 10 seconds, so only the first 10 seconds are kept.',
- s3:'3. How the photo comes alive',mGlow:'Soft light',mZoom:'Slow zoom',mBreath:'Breathes with the voice',
+ s3:'3. How the photo comes alive',mGlow:'Soft light',mDevelop:'Develops like film',mColor:'Black & white to color',mPetals:'Falling petals',mSnow:'Falling snow',mZoom:'Slow zoom',mBreath:'Breathes with the voice',
  s4:'4. A line under the photo',capLabel:'Written by hand in the white border',fromLabel:'From',capDefault:'Thank you, always. Love you.',fromDefault:'Dad',
  needPhoto:'Choose a photo first',needVoice:'Record your voice',print:'Print the photo',printing:'Printing…',printed:'Your voice photo is ready',
  doneTitle:'Done',sendMail:'Send by email',saveFile:'Save to Files',preview:'▶ Preview',makeAgain:'Make another',
@@ -526,6 +530,14 @@ async function openFile(f){const r=await unpackVoicePhoto(f);if(r.bad){toast(t('
 let pendingVideo=null;
 let cur=null,bmp=null,audio=null,raf=0,playing=false,t0=0,analyser=null,ab=null,actxV=null,srcNode=null,level=0;
 const pc=$('pc'),px=pc.getContext('2d');
+const petals=Array.from({length:24},()=>({x:Math.random(),y:Math.random()*1.2-.2,s:.6+Math.random()*.8,v:.05+Math.random()*.06,ph:Math.random()*6.28,rot:Math.random()*6.28}));
+const flakes=Array.from({length:70},()=>({x:Math.random(),y:Math.random()*1.2-.2,r:.3+Math.random()*.9,v:.04+Math.random()*.07,ph:Math.random()*6.28}));
+function grayCrop(){ // 흑백 사진을 한 번만 만들어 둬요
+  if(cur.gray)return cur.gray;const rc=cur.meta.rect,c=document.createElement('canvas');c.width=Math.round(rc.w);c.height=Math.round(rc.h);
+  const g=c.getContext('2d');g.drawImage(bmp,rc.x,rc.y,rc.w,rc.h,0,0,c.width,c.height);
+  try{const d=g.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){const y=a[i]*.299+a[i+1]*.587+a[i+2]*.114;a[i]=a[i+1]=a[i+2]=y;}g.putImageData(d,0,0);}catch(e){}
+  return cur.gray=c;
+}
 const motes=Array.from({length:26},()=>({x:Math.random(),y:Math.random(),r:.4+Math.random()*1.4,s:.15+Math.random()*.4,p:Math.random()*6}));
 async function openUnpacked(r,file){
   stopPlayback();
@@ -556,11 +568,35 @@ function drawScene(ctx,W,H,tm,live,lv){
   if(!live)return;
   const k=W/bmp.width,rc=cur.meta.rect,rx=rc.x*k,ry=rc.y*k,rw=rc.w*k,rh=rc.h*k,motion=cur.meta.motion||'glow';
   ctx.save();ctx.beginPath();ctx.rect(rx,ry,rw,rh);ctx.clip();
-  let s=1,oy=0;
-  if(motion==='zoom'){const p=Math.min(1,(tm-t0)/11000);s=1+.16*p;oy=-rh*.04*p;}
+  let s=1,oy=0;const el=Math.max(0,tm-t0),dur=Math.max(3,Math.min(10,cur.meta.dur||8)),pr=Math.min(1,el/(dur*850)),ease=1-Math.pow(1-pr,2.2);
+  if(motion==='zoom'){const p=Math.min(1,el/11000);s=1+.16*p;oy=-rh*.04*p;}
   if(motion==='breath')s=1.015+lv*.05;
-  if(motion==='glow')s=1+.02*Math.sin((tm-t0)/2200);
-  ctx.translate(rx+rw/2,ry+rh/2+oy);ctx.scale(s,s);ctx.drawImage(bmp,rc.x,rc.y,rc.w,rc.h,-rw/2,-rh/2,rw,rh);ctx.setTransform(1,0,0,1,0,0);
+  if(motion==='glow'||motion==='petals'||motion==='snow')s=1+.02*Math.sin(el/2200);
+  if(motion==='develop'||motion==='color')s=1+.03*ease;
+  const crop=(src,sx,sy,sw,sh)=>{ctx.translate(rx+rw/2,ry+rh/2+oy);ctx.scale(s,s);ctx.drawImage(src,sx,sy,sw,sh,-rw/2,-rh/2,rw,rh);ctx.setTransform(1,0,0,1,0,0);};
+  if(motion==='color'){
+    const g=grayCrop();crop(g,0,0,g.width,g.height);
+    const R=Math.hypot(rw,rh)*.55*ease,cx=rx+rw/2,cy=ry+rh*.45;
+    if(R>1){ // 가운데부터 색이 번져요 (가장자리는 부드럽게 두 번)
+      [[1,.5],[.9,1]].forEach(([f,al])=>{ctx.save();ctx.beginPath();ctx.arc(cx,cy,R*f,0,7);ctx.clip();ctx.globalAlpha=al;crop(bmp,rc.x,rc.y,rc.w,rc.h);ctx.restore();});
+    }
+  }else crop(bmp,rc.x,rc.y,rc.w,rc.h);
+  if(motion==='develop'){
+    ctx.fillStyle=`rgba(236,232,222,${(.9*(1-ease)).toFixed(3)})`;ctx.fillRect(rx,ry,rw,rh);
+    ctx.fillStyle=`rgba(150,110,70,${(.18*(1-ease)).toFixed(3)})`;ctx.fillRect(rx,ry,rw,rh);
+  }
+  if(motion==='petals'){
+    const kk=el/1000;
+    petals.forEach(m=>{const y=((m.y+kk*m.v)%1.25)-.15,x=m.x+Math.sin(kk*.9+m.ph)*.05,sz=rw*.03*m.s;
+      ctx.save();ctx.translate(rx+x*rw,ry+y*rh);ctx.rotate(m.rot+kk*.8);ctx.scale(1,.45+.35*Math.sin(kk*2.2+m.ph));
+      ctx.fillStyle='rgba(250,196,210,.92)';ctx.beginPath();ctx.ellipse(0,0,sz,sz*.62,0,0,7);ctx.fill();
+      ctx.fillStyle='rgba(255,230,236,.7)';ctx.beginPath();ctx.ellipse(-sz*.25,-sz*.1,sz*.45,sz*.25,0,0,7);ctx.fill();ctx.restore();});
+  }
+  if(motion==='snow'){
+    const kk=el/1000;ctx.fillStyle='rgba(255,255,255,.88)';
+    flakes.forEach(m=>{const y=((m.y+kk*m.v)%1.25)-.15,x=m.x+Math.sin(kk*.7+m.ph)*.03;ctx.globalAlpha=.55+.45*m.r;ctx.beginPath();ctx.arc(rx+x*rw,ry+y*rh,m.r*rw*.009,0,7);ctx.fill();});
+    ctx.globalAlpha=1;
+  }
   if(motion==='glow'){
     const kk=(tm-t0)/1000,lx=rx+rw*(.5+.45*Math.sin(kk*.5)),ly=ry+rh*(.3+.15*Math.cos(kk*.4));
     const g=ctx.createRadialGradient(lx,ly,0,lx,ly,rw*.7);g.addColorStop(0,'rgba(255,214,160,.35)');g.addColorStop(1,'rgba(255,190,140,0)');
