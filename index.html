@@ -242,7 +242,7 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
 
 <script>
 const $=id=>document.getElementById(id);
-const APP_VERSION='1.4',APP_DATE='2026.12.02';
+const APP_VERSION='1.5',APP_DATE='2026.12.02';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function toast(msg,ms=2800){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms);}
 
@@ -257,10 +257,10 @@ ko:{lead:'사진 한 장에 10초의 목소리를.\n평소에 못 했던 말을 
  s4:'4. 사진 아래 손글씨',capLabel:'흰 여백에 손글씨로 새겨져요',fromLabel:'보내는 사람',capDefault:'늘 고맙고, 많이 사랑한다',fromDefault:'아빠',
  needPhoto:'사진을 먼저 골라 주세요',needVoice:'목소리를 녹음해 주세요',print:'사진 인화하기',printing:'인화하는 중…',printed:'소리사진이 나왔어요',
  doneTitle:'완성',sendMail:'이메일로 보내기',saveFile:'파일에 저장',preview:'▶ 미리 들어보기',makeAgain:'새로 만들기',
- howSendT:'보내는 방법',howSend1:'"이메일로 보내기"를 누르고 메일 앱을 고르세요.',howSend2:'사진이 첨부되고, 듣는 방법이 본문에 자동으로 들어가요.',howSend3:'카톡이나 문자로 보내면 사진이 다시 압축되면서 목소리가 지워져요. 꼭 이메일로 보내세요.',
- openTitle:'받은 소리사진',openPick:'눌러서 소리사진 고르기',openHint:'메일로 받은 폴라로이드 사진(.jpg)을 골라요',
- howOpenT:'아이폰에서 여는 방법',howOpen1:'메일의 첨부 사진을 길게 눌러 "파일에 저장"을 고르세요. (사진 앱에 저장하면 목소리가 지워질 수 있어요)',howOpen2:'위 칸을 누르고 "파일 선택"에서 그 사진을 고르세요.',
- trySample:'예시 소리사진으로 체험해 보기',noVoiceMsg:'이 사진에는 목소리가 없어요. 보내는 중에 지워졌을 수 있어요. 메일의 첨부 사진을 "파일에 저장"한 다음, 그 파일로 다시 열어 보세요.',
+ howSendT:'보내는 방법',howSend1:'"이메일로 보내기"를 누르고 메일 앱을 고르세요. 사진이 첨부되고 듣는 방법이 본문에 들어가요.',howSend2:'보내기 전에 이미지 크기를 물어보면 꼭 "실제 크기"를 고르세요. 크기를 줄이면 목소리가 지워져요.',howSend3:'카톡이나 문자로 보내면 사진이 압축되면서 목소리가 지워져요. 꼭 이메일로 보내세요.',
+ openTitle:'받은 소리사진',openPick:'눌러서 소리사진 고르기',openHint:'메일로 받아 저장해 둔 폴라로이드 사진을 골라요',
+ howOpenT:'아이폰에서 여는 방법',howOpen1:'메일의 첨부 사진을 길게 눌러 "이미지 저장"을 고르세요.',howOpen2:'위 칸을 누르고 사진 보관함에서 그 사진을 고르면 목소리가 나와요.',
+ trySample:'예시 소리사진으로 체험해 보기',noVoiceMsg:'이 사진에는 목소리가 없어요. 보내는 중에 사진 크기가 줄어들면서 지워졌을 거예요. 보낸 분께 메일에서 "실제 크기"로 다시 보내 달라고 해 주세요.',
  play:'▶ 목소리 듣기',video:'동영상으로 저장',openOther:'다른 사진 열기',meToo:'나도 만들어 보기',fromWho:'{from}의 소리사진',
  makingVideo:'만드는 중…',videoReady:'✓ 사진 앱에 저장하기',videoReadyToast:'동영상이 다 만들어졌어요. 버튼을 한 번 더 누르고 "비디오 저장"을 고르세요.',videoSaved:'동영상을 저장했어요',videoShare:'공유 화면에서 "비디오 저장"을 누르면 사진 앱에 들어가요',videoFail:'이 화면에서는 동영상을 만들 수 없어요. 사파리나 크롬에서 열어 주세요.',
  saved:'파일로 저장했어요',savedHint:'공유 화면에서 "파일에 저장"을 고르세요',saveFail:'이 화면에서는 저장할 수 없어요. 사파리나 크롬에서 열어 주세요.',
@@ -276,10 +276,10 @@ en:{lead:'Ten seconds of your voice inside one photo.\nSay what you never quite 
  s4:'4. A line under the photo',capLabel:'Written by hand in the white border',fromLabel:'From',capDefault:'Thank you, always. Love you.',fromDefault:'Dad',
  needPhoto:'Choose a photo first',needVoice:'Record your voice',print:'Print the photo',printing:'Printing…',printed:'Your voice photo is ready',
  doneTitle:'Done',sendMail:'Send by email',saveFile:'Save to Files',preview:'▶ Preview',makeAgain:'Make another',
- howSendT:'How to send',howSend1:'Tap "Send by email" and choose your mail app.',howSend2:'The photo is attached and the listening steps go in the message.',howSend3:'Messages and KakaoTalk compress photos and erase the voice. Always send by email.',
- openTitle:'Voice photo',openPick:'Tap to choose a voice photo',openHint:'Pick the polaroid photo (.jpg) you got by email',
- howOpenT:'On iPhone',howOpen1:'In Mail, press and hold the attached photo and choose "Save to Files". (Saving to Photos may erase the voice.)',howOpen2:'Tap the box above, choose "Browse", and pick that photo.',
- trySample:'Try a sample voice photo',noVoiceMsg:'This photo has no voice in it. It may have been erased on the way. Save the email attachment to Files and open that file instead.',
+ howSendT:'How to send',howSend1:'Tap "Send by email" and choose your mail app. The photo is attached and the listening steps go in the message.',howSend2:'If Mail asks about image size, always choose "Actual Size". A smaller size erases the voice.',howSend3:'Messages and KakaoTalk compress photos and erase the voice. Always send by email.',
+ openTitle:'Voice photo',openPick:'Tap to choose a voice photo',openHint:'Pick the polaroid photo you saved from the email',
+ howOpenT:'On iPhone',howOpen1:'In Mail, press and hold the attached photo and choose "Save Image".',howOpen2:'Tap the box above and pick that photo from your library. The voice will play.',
+ trySample:'Try a sample voice photo',noVoiceMsg:'This photo has no voice in it. It was probably erased when the photo was made smaller on the way. Ask the sender to email it again at "Actual Size".',
  play:'▶ Play the voice',video:'Save as video',openOther:'Open another',meToo:'Make my own',fromWho:'A voice photo from {from}',
  makingVideo:'Making…',videoReady:'✓ Save to Photos',videoReadyToast:'Your video is ready. Tap the button again and choose "Save Video".',videoSaved:'Video saved',videoShare:'Choose "Save Video" to put it in Photos',videoFail:'Videos cannot be made here. Open the app in Safari or Chrome.',
  saved:'Saved as a file',savedHint:'Choose "Save to Files" on the share sheet',saveFail:'Saving is not available here. Open the app in Safari or Chrome.',
@@ -494,11 +494,12 @@ $('saveFile').onclick=()=>{if(navigator.canShare&&!dl&&!window.claude?.use)toast
 function mailBody(from){
   const url=location.origin+location.pathname;
   return `${t('mailSubject',{from})}.\n\n`+
-`[한국어] 듣는 방법\n1. 첨부된 사진을 길게 눌러 "파일에 저장"\n2. ${url} 을 열고 "받은 소리사진 열기"\n\n`+
-`[English] How to listen\n1. Press and hold the attached photo and choose "Save to Files"\n2. Open ${url} and tap "Open a voice photo"`;
+`[한국어] 듣는 방법\n1. 첨부된 사진을 길게 눌러 "이미지 저장"\n2. ${url} 을 열고 "받은 소리사진 열기" → 그 사진 고르기\n\n`+
+`[English] How to listen\n1. Press and hold the attached photo and choose "Save Image"\n2. Open ${url}, tap "Open a voice photo" and pick that photo`;
 }
 $('sendMail').onclick=async()=>{
   const from=made.meta.from||'Photo Whisper',subject=t('mailSubject',{from}),body=mailBody(from);
+  toast(t('howSend2'),7000);
   if(!window.claude?.use&&navigator.canShare&&navigator.canShare({files:[made.file]})){
     try{await navigator.share({files:[made.file],title:subject,text:body});return;}catch(e){if(e.name==='AbortError')return;}
   }
