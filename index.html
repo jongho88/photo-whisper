@@ -112,6 +112,7 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
   padding:20px max(20px, env(safe-area-inset-right, 0px)) 20px max(20px, env(safe-area-inset-left, 0px))}
 .overlay .msg{font-family:var(--hand);font-size:1.9rem;min-height:1.2em}
+.ver{margin:4px 0 0;font-size:.75rem;color:var(--muted);letter-spacing:.04em;font-variant-numeric:tabular-nums}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);
   padding:11px 16px;border-radius:12px;font-size:.9rem;max-width:calc(100% - 32px);z-index:50;text-align:center;line-height:1.5}
 @media (prefers-reduced-motion: reduce){.hint{animation:none}.printer .led.busy{animation:none}}
@@ -131,6 +132,7 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
       <button class="btn" id="goMake" data-t="make"></button>
       <button class="btn ghost" id="goOpen" data-t="open"></button>
     </div>
+    <p class="ver" id="ver"></p>
   </section>
 
   <!-- 만들기 -->
@@ -237,6 +239,7 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
 
 <script>
 const $=id=>document.getElementById(id);
+const APP_VERSION='1.2',APP_DATE='2026.12.02';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function toast(msg,ms=2800){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms);}
 
@@ -616,6 +619,7 @@ $('videoBtn').onclick=async()=>{
 };
 
 /* ================= 시작 ================= */
+$('ver').textContent=`v${APP_VERSION} · ${APP_DATE}`;
 applyLang();
 printHome();
 </script>
