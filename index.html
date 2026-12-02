@@ -474,7 +474,7 @@ $('printBtn').onclick=async()=>{
     toast(t('sizeNote',{p:Math.round(made.jpgSize/1024),a:Math.max(1,Math.round(made.audioSize/1024))}));},900);
 };
 $('makeAgain').onclick=()=>{resetDraft();show('make');};
-$('previewIt').onclick=async()=>{const r=await unpackVoicePhoto(made.file);openUnpacked(r);};
+$('previewIt').onclick=async()=>{const r=await unpackVoicePhoto(made.file);show('play');await openUnpacked(r);};
 
 /* ================= 저장·보내기 ================= */
 let dl=null;(async()=>{try{if(window.claude?.use)dl=await window.claude.use('downloads');}catch(e){}})();
