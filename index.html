@@ -247,7 +247,7 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
 
 <script>
 const $=id=>document.getElementById(id);
-const APP_VERSION='1.7',APP_DATE='2026.12.02';
+const APP_VERSION='1.8',APP_DATE='2026.12.02';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function toast(msg,ms=2800){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms);}
 
@@ -374,10 +374,15 @@ function sampleMelodyWav(){ // 오르골 같은 6초 멜로디 (예시용)
   for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);
   return new Blob([b],{type:'audio/wav'});
 }
-let sampleCache=null;
+let sampleCache=null,samplePic=null;
+async function samplePhoto(){ // 첫 화면 사진 (sample.jpg), 못 불러오면 그린 그림으로
+  if(samplePic)return samplePic;
+  try{const r=await fetch('sample.jpg');if(r.ok)samplePic=await createImageBitmap(await r.blob());}catch(e){}
+  return samplePic||(samplePic=sampleScene());
+}
 async function sampleFile(){
   if(sampleCache&&sampleCache.lang===lang)return sampleCache.file;
-  const {canvas,rect}=await composePolaroid(sampleScene(),t('sampleCap'),t('sampleFrom'));
+  const {canvas,rect}=await composePolaroid(await samplePhoto(),t('sampleCap'),t('sampleFrom'));
   const jpg=await canvasBlob(canvas);
   const blob=await packVoicePhoto(jpg,sampleMelodyWav(),{v:1,from:t('sampleFrom'),caption:t('sampleCap'),motion:'glow',dur:6.2,audioType:'audio/wav',rect,sample:true});
   const file=new File([blob],'photowhisper-sample.jpg',{type:'image/jpeg'});sampleCache={lang,file,rect,url:URL.createObjectURL(jpg)};return file;
