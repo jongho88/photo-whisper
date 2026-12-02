@@ -242,7 +242,7 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
 
 <script>
 const $=id=>document.getElementById(id);
-const APP_VERSION='1.3',APP_DATE='2026.12.02';
+const APP_VERSION='1.4',APP_DATE='2026.12.02';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function toast(msg,ms=2800){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms);}
 
@@ -262,7 +262,7 @@ ko:{lead:'사진 한 장에 10초의 목소리를.\n평소에 못 했던 말을 
  howOpenT:'아이폰에서 여는 방법',howOpen1:'메일의 첨부 사진을 길게 눌러 "파일에 저장"을 고르세요. (사진 앱에 저장하면 목소리가 지워질 수 있어요)',howOpen2:'위 칸을 누르고 "파일 선택"에서 그 사진을 고르세요.',
  trySample:'예시 소리사진으로 체험해 보기',noVoiceMsg:'이 사진에는 목소리가 없어요. 보내는 중에 지워졌을 수 있어요. 메일의 첨부 사진을 "파일에 저장"한 다음, 그 파일로 다시 열어 보세요.',
  play:'▶ 목소리 듣기',video:'동영상으로 저장',openOther:'다른 사진 열기',meToo:'나도 만들어 보기',fromWho:'{from}의 소리사진',
- makingVideo:'만드는 중…',videoSaved:'동영상을 저장했어요',videoShare:'공유 화면에서 "비디오 저장"을 누르면 사진 앱에 들어가요',videoFail:'이 화면에서는 동영상을 만들 수 없어요. 사파리나 크롬에서 열어 주세요.',
+ makingVideo:'만드는 중…',videoReady:'✓ 사진 앱에 저장하기',videoReadyToast:'동영상이 다 만들어졌어요. 버튼을 한 번 더 누르고 "비디오 저장"을 고르세요.',videoSaved:'동영상을 저장했어요',videoShare:'공유 화면에서 "비디오 저장"을 누르면 사진 앱에 들어가요',videoFail:'이 화면에서는 동영상을 만들 수 없어요. 사파리나 크롬에서 열어 주세요.',
  saved:'파일로 저장했어요',savedHint:'공유 화면에서 "파일에 저장"을 고르세요',saveFail:'이 화면에서는 저장할 수 없어요. 사파리나 크롬에서 열어 주세요.',
  mailSubject:'{from}의 소리사진이 도착했어요',
  mailFallback:'메일 앱이 열리면 방금 저장된 사진을 직접 첨부해 주세요.',badFile:'이 파일은 열 수 없어요. 메일로 받은 .jpg 사진을 골라 주세요.',sizeNote:'사진 {p}KB + 목소리 {a}KB',
@@ -281,7 +281,7 @@ en:{lead:'Ten seconds of your voice inside one photo.\nSay what you never quite 
  howOpenT:'On iPhone',howOpen1:'In Mail, press and hold the attached photo and choose "Save to Files". (Saving to Photos may erase the voice.)',howOpen2:'Tap the box above, choose "Browse", and pick that photo.',
  trySample:'Try a sample voice photo',noVoiceMsg:'This photo has no voice in it. It may have been erased on the way. Save the email attachment to Files and open that file instead.',
  play:'▶ Play the voice',video:'Save as video',openOther:'Open another',meToo:'Make my own',fromWho:'A voice photo from {from}',
- makingVideo:'Making…',videoSaved:'Video saved',videoShare:'Choose "Save Video" to put it in Photos',videoFail:'Videos cannot be made here. Open the app in Safari or Chrome.',
+ makingVideo:'Making…',videoReady:'✓ Save to Photos',videoReadyToast:'Your video is ready. Tap the button again and choose "Save Video".',videoSaved:'Video saved',videoShare:'Choose "Save Video" to put it in Photos',videoFail:'Videos cannot be made here. Open the app in Safari or Chrome.',
  saved:'Saved as a file',savedHint:'Choose "Save to Files" on the share sheet',saveFail:'Saving is not available here. Open the app in Safari or Chrome.',
  mailSubject:'A voice photo from {from}',
  mailFallback:'When your mail app opens, attach the photo that was just saved.',badFile:'This file cannot be opened. Choose the .jpg photo from the email.',sizeNote:'photo {p}KB + voice {a}KB',
@@ -519,13 +519,14 @@ dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)openFile(f);
 $('trySample').onclick=async()=>openFile(await sampleFile());
 async function openFile(f){const r=await unpackVoicePhoto(f);if(r.bad){toast(t('badFile'));return;}show('play');openUnpacked(r);}
 
+let pendingVideo=null;
 let cur=null,bmp=null,audio=null,raf=0,playing=false,t0=0,analyser=null,ab=null,actxV=null,srcNode=null,level=0;
 const pc=$('pc'),px=pc.getContext('2d');
 const motes=Array.from({length:26},()=>({x:Math.random(),y:Math.random(),r:.4+Math.random()*1.4,s:.15+Math.random()*.4,p:Math.random()*6}));
 async function openUnpacked(r){
   stopPlayback();
   bmp=await createImageBitmap(r.jpeg).catch(()=>null);if(!bmp){toast(t('badFile'));return;}
-  cur={audio:r.audio||null,meta:r.meta||{}};
+  cur={audio:r.audio||null,meta:r.meta||{}};pendingVideo=null;$('videoBtn').textContent=t('video');
   if(!cur.meta.rect)cur.meta.rect={x:bmp.width*PAD/PW,y:bmp.width*PAD/PW,w:bmp.width*(PW-PAD*2)/PW,h:bmp.width*PH/PW};
   pc.width=bmp.width;pc.height=bmp.height;
   $('openBox').hidden=true;$('playBox').hidden=false;
@@ -538,7 +539,9 @@ async function openUnpacked(r){
 function paintPlayer(){
   if(!cur)return;
   $('fromLine').textContent=cur.meta.from?t('fromWho',{from:cur.meta.from}):'';
-  $('playBtn').textContent=playing?t('stop'):t('play');$('playBtn').disabled=!cur.audio;$('videoBtn').disabled=!cur.audio;
+  $('playBtn').textContent=playing?t('stop'):t('play');$('playBtn').disabled=!cur.audio;
+  if(pendingVideo){$('videoBtn').textContent=t('videoReady');}
+  else if($('videoBtn').textContent!==t('makingVideo')){$('videoBtn').disabled=!cur.audio;$('videoBtn').textContent=t('video');}
   $('noVoice').textContent=t('noVoiceMsg');
 }
 function readLevel(){if(!analyser)return playing?.35+.3*Math.abs(Math.sin(performance.now()/180)):0;
@@ -589,17 +592,33 @@ function stopPlayback(){
 }
 
 /* ================= 동영상으로 저장 ================= */
+function resetVideoBtn(){pendingVideo=null;const b=$('videoBtn');b.disabled=!cur?.audio;b.textContent=t('video');}
 $('videoBtn').onclick=async()=>{
   if(!cur?.audio)return;
+  const btn=$('videoBtn');
+  // 두 번째 누름: 방금 만든 동영상을 공유 화면으로 저장 (아이폰은 누른 순간에만 공유 화면을 허락해요)
+  if(pendingVideo){
+    const file=pendingVideo;
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file]});toast(t('videoShare'),4000);resetVideoBtn();}catch(e){if(e.name!=='AbortError')toast(t('videoFail'),4200);}
+    }else{await saveBlob(file);resetVideoBtn();}
+    return;
+  }
   if(window.claude?.use&&!dl){toast(t('videoFail'),4200);return;}
-  const btn=$('videoBtn');btn.disabled=true;btn.textContent=t('makingVideo');stopPlayback();
+  stopPlayback();
+  // 누른 순간에 소리를 깨워 둬요 (아이폰은 나중에 틀려고 하면 막아요)
+  let a,ac;
+  try{
+    a=new Audio(URL.createObjectURL(cur.audio));a.playsInline=true;
+    ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+  }catch(e){toast(t('videoFail'),4200);return;}
+  btn.disabled=true;btn.textContent=t('makingVideo');
   try{
     const W=720,H=Math.round(W*bmp.height/bmp.width)&~1;
     const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-    const a=new Audio(URL.createObjectURL(cur.audio));a.playsInline=true;
-    const ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
     const src=ac.createMediaElementSource(a),dest=ac.createMediaStreamDestination(),an=ac.createAnalyser();an.fftSize=512;const buf=new Uint8Array(512);
     src.connect(an);an.connect(dest);
+    await a.play().then(()=>{a.pause();a.currentTime=0;}).catch(()=>{});
     const stream=new MediaStream([...c.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
     const types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
     const mt=types.find(y=>window.MediaRecorder&&MediaRecorder.isTypeSupported(y));
@@ -615,10 +634,13 @@ $('videoBtn').onclick=async()=>{
     mr.stop();await done;a.pause();ac.close();
     const type=(mr.mimeType||mt||'video/webm').split(';')[0],ext=type.includes('mp4')?'mp4':'webm';
     const file=new File([new Blob(ch,{type})],`photowhisper.${ext}`,{type});
-    if(!dl&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});toast(t('videoShare'),4000);}catch(e){}}
-    else await saveBlob(file);
-  }catch(e){toast(t('videoFail'),4200);}
-  btn.disabled=false;btn.textContent=t('video');draw(0,false);
+    draw(0,false);
+    if(!dl&&navigator.canShare&&navigator.canShare({files:[file]})){
+      pendingVideo=file;btn.disabled=false;btn.textContent=t('videoReady');toast(t('videoReadyToast'),5000);return;
+    }
+    await saveBlob(file);
+  }catch(e){try{a&&a.pause();ac&&ac.close();}catch(_){}toast(t('videoFail'),4200);}
+  resetVideoBtn();draw(0,false);
 };
 
 /* ================= 시작 ================= */
