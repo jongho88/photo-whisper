@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Photo Whisper">
+</head>
+<body>
+<title>Photo Whisper</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#e7ebf1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500;700&family=Gowun+Batang:wght@700&display=swap">
+<style>
+/* Layout: 한 열 모바일 앱 — 첫 화면(프린터 + 버튼 둘) → 만들기 → 인화 결과 → 듣기 */
+:root{
+  --bg:#e7ebf1; --surface:#ffffff; --ink:#1f2633; --muted:#667085; --line:#d3d9e2;
+  --accent:#de6b48; --accent-ink:#ffffff; --deep:#2c3a5c; --printer:#f4f5f7; --printer-edge:#c9ced8;
+  --hand:"Nanum Pen Script", "Gowun Batang", cursive;
+  --display:"Gowun Batang", Georgia, serif;
+  --body:"Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141922; --surface:#1d2430; --ink:#e9ecf2; --muted:#9aa4b5; --line:#2e3746;
+  --accent:#f08460; --accent-ink:#141922; --deep:#9fb3e0; --printer:#2a3240; --printer-edge:#3c4658; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141922; --surface:#1d2430; --ink:#e9ecf2; --muted:#9aa4b5; --line:#2e3746;
+  --accent:#f08460; --accent-ink:#141922; --deep:#9fb3e0; --printer:#2a3240; --printer-edge:#3c4658; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:14px 40px}
+.app{max-width:480px;margin:0 auto}
+.view{display:flex;flex-direction:column;gap:18px}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,textarea:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+.btn{border:0;border-radius:14px;padding:15px 18px;font-weight:700;cursor:pointer;background:var(--accent);color:var(--accent-ink);font-size:1.02rem;text-align:center}
+.btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line);font-weight:500}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}
+.back{border:0;background:none;cursor:pointer;padding:8px 4px;color:var(--muted);font-size:.95rem}
+.lang{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;cursor:pointer;font-size:.82rem;color:var(--muted)}
+.wordmark{font-family:var(--hand);font-size:3.1rem;line-height:1;margin:0}
+h2{font-family:var(--display);font-size:1.3rem;margin:0}
+.note{font-size:.84rem;color:var(--muted);line-height:1.65;margin:0}
+.lead{margin:0;color:var(--muted);line-height:1.7;font-size:.98rem;text-wrap:balance;text-align:center}
+.linkish{border:0;background:none;color:var(--deep);text-decoration:underline;cursor:pointer;padding:6px 0;font-size:.9rem;align-self:center}
+
+/* printer */
+.printer-stage{position:relative;width:min(300px,100%);margin:0 auto;padding-top:292px}
+.print-clip{position:absolute;left:0;right:0;top:0;height:298px;overflow:hidden;z-index:1}
+.print-photo{position:absolute;left:50%;bottom:0;width:196px;margin-left:-98px;transform:translateY(100%);will-change:transform}
+.print-photo .pic{position:relative;box-shadow:0 10px 22px -12px rgba(10,20,40,.55);border-radius:2px;overflow:hidden;line-height:0}
+.print-photo img{width:100%;display:block}
+.develop{position:absolute;background:#e9e6df;pointer-events:none}
+.printer{position:relative;z-index:2;height:146px;border-radius:26px 26px 30px 30px;background:var(--printer);
+  border:1px solid var(--printer-edge);box-shadow:0 18px 30px -18px rgba(20,30,50,.45), inset 0 -6px 0 rgba(0,0,0,.05)}
+.printer::before{content:"";position:absolute;left:38px;right:38px;top:-5px;height:12px;border-radius:6px;background:var(--ink);opacity:.85}
+.printer .led{position:absolute;right:26px;top:30px;width:9px;height:9px;border-radius:50%;background:#6ad197;box-shadow:0 0 8px #6ad197}
+.printer .led.busy{animation:blink .4s steps(2) infinite}
+@keyframes blink{50%{opacity:.2}}
+.printer .brand{position:absolute;left:0;right:0;bottom:32px;text-align:center;font-family:var(--hand);font-size:1.7rem;color:var(--muted)}
+.printer .grill{position:absolute;left:28px;top:28px;display:grid;grid-template-columns:repeat(4,6px);gap:5px}
+.printer .grill i{width:6px;height:6px;border-radius:50%;background:var(--printer-edge)}
+
+/* home */
+.home{text-align:center}
+.home .intro{display:flex;flex-direction:column;gap:8px;align-items:center}
+.choices{display:grid;gap:10px}
+
+/* create */
+.step{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.step h3{margin:0;font-size:1rem;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.step h3 small{color:var(--muted);font-weight:400;font-size:.8rem}
+.pick{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;border:1.5px dashed var(--line);border-radius:14px;
+  aspect-ratio:4/5;width:min(230px,100%);margin:0 auto;cursor:pointer;color:var(--muted);background:var(--bg);overflow:hidden;position:relative}
+.pick img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.rec{display:flex;align-items:center;gap:16px}
+.recbtn{width:76px;height:76px;flex:none;border-radius:50%;border:0;cursor:pointer;background:var(--accent);color:var(--accent-ink);position:relative;display:grid;place-items:center}
+.recbtn svg.ic{width:30px;height:30px}
+.recbtn .ring{position:absolute;inset:-6px;width:88px;height:88px;transform:rotate(-90deg)}
+.recbtn .ring circle{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;stroke-dasharray:264;stroke-dashoffset:264}
+.recinfo{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.recinfo .t{font-variant-numeric:tabular-nums;font-size:1.4rem;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:9px 14px;cursor:pointer;font-size:.92rem}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.field{display:flex;flex-direction:column;gap:6px;font-size:.85rem;color:var(--muted)}
+.field input,.field textarea{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px;min-width:0}
+.field textarea{font-family:var(--hand);font-size:1.5rem;line-height:1.2;min-height:64px;resize:vertical}
+.filepick{position:relative;overflow:hidden}
+.filepick input{position:absolute;opacity:0;width:1px;height:1px}
+
+/* result + player */
+.polo{width:min(330px,100%);margin:0 auto;position:relative;line-height:0;box-shadow:0 14px 30px -16px rgba(10,20,40,.6);border-radius:3px;overflow:hidden;background:#fbfaf7}
+.polo img,.polo canvas{width:100%;display:block}
+.hint{position:absolute;width:40px;height:40px;border-radius:50%;border:0;cursor:pointer;transform:translate(-100%,-100%);
+  background:rgba(10,14,24,.45);backdrop-filter:blur(6px);color:#fff;display:grid;place-items:center;animation:pulse 2.4s ease-in-out infinite}
+.hint svg{width:20px;height:20px}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.5)}50%{box-shadow:0 0 0 9px rgba(255,255,255,0)}}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions .wide{grid-column:1 / -1}
+.how{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:.9rem;line-height:1.7}
+.how ol{margin:6px 0 0;padding-left:1.2em}
+.from{font-family:var(--hand);font-size:1.6rem;text-align:center;margin:0;line-height:1.1}
+.drop{border:1.5px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--muted);line-height:1.7;background:var(--surface)}
+.drop.over{border-color:var(--accent);color:var(--ink)}
+.warn{background:color-mix(in srgb, var(--accent) 12%, var(--surface));border:1px solid color-mix(in srgb, var(--accent) 40%, var(--line));border-radius:14px;padding:12px 14px;font-size:.9rem;line-height:1.65}
+
+.overlay{position:fixed;inset:0;z-index:40;background:color-mix(in srgb, var(--bg) 93%, transparent);backdrop-filter:blur(6px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  padding:20px max(20px, env(safe-area-inset-right, 0px)) 20px max(20px, env(safe-area-inset-left, 0px))}
+.overlay .msg{font-family:var(--hand);font-size:1.9rem;min-height:1.2em}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);
+  padding:11px 16px;border-radius:12px;font-size:.9rem;max-width:calc(100% - 32px);z-index:50;text-align:center;line-height:1.5}
+@media (prefers-reduced-motion: reduce){.hint{animation:none}.printer .led.busy{animation:none}}
+</style>
+
+<div class="app">
+
+  <!-- 첫 화면 -->
+  <section class="view home" id="v-home">
+    <div class="top"><span></span><button class="lang" id="langBtn">English</button></div>
+    <div class="printer-stage" id="homeStage"></div>
+    <div class="intro">
+      <h1 class="wordmark">Photo Whisper</h1>
+      <p class="lead" data-t="lead"></p>
+    </div>
+    <div class="choices">
+      <button class="btn" id="goMake" data-t="make"></button>
+      <button class="btn ghost" id="goOpen" data-t="open"></button>
+    </div>
+  </section>
+
+  <!-- 만들기 -->
+  <section class="view" id="v-make" hidden>
+    <div class="top"><button class="back" data-home data-t="back"></button><h2 data-t="makeTitle"></h2><span style="width:48px"></span></div>
+
+    <div class="step">
+      <h3 data-t="s1"></h3>
+      <label class="pick" id="pickBox">
+        <input type="file" id="photoIn" accept="image/*">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg>
+        <span data-t="pickPhoto"></span>
+        <img id="photoPrev" alt="" hidden>
+      </label>
+    </div>
+
+    <div class="step">
+      <h3><span data-t="s2"></span> <small data-t="max10"></small></h3>
+      <div class="rec">
+        <button class="recbtn" id="recBtn">
+          <svg class="ring" viewBox="0 0 88 88"><circle cx="44" cy="44" r="42" id="ringC"/></svg>
+          <svg class="ic" id="recIc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <div class="recinfo">
+          <div class="t" id="recTime">0.0</div>
+          <div class="note" id="recNote"></div>
+          <div class="row">
+            <button class="chip" id="playRec" hidden></button>
+            <label class="linkish filepick" style="align-self:auto"><span data-t="pickAudio"></span><input type="file" id="audioIn" accept="audio/*"></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <h3 data-t="s3"></h3>
+      <div class="row" id="motionRow">
+        <button class="chip" data-m="glow" aria-pressed="true" data-t="mGlow"></button>
+        <button class="chip" data-m="zoom" aria-pressed="false" data-t="mZoom"></button>
+        <button class="chip" data-m="breath" aria-pressed="false" data-t="mBreath"></button>
+      </div>
+    </div>
+
+    <div class="step">
+      <h3 data-t="s4"></h3>
+      <label class="field"><span data-t="capLabel"></span><textarea id="capIn" maxlength="28"></textarea></label>
+      <label class="field"><span data-t="fromLabel"></span><input id="fromIn" maxlength="16"></label>
+    </div>
+
+    <button class="btn" id="printBtn" disabled></button>
+  </section>
+
+  <!-- 인화 결과 -->
+  <section class="view" id="v-done" hidden>
+    <div class="top"><button class="back" data-home data-t="home"></button><h2 data-t="doneTitle"></h2><span style="width:48px"></span></div>
+    <div class="polo" id="donePolo"><img id="doneImg" alt=""></div>
+    <div class="actions">
+      <button class="btn wide" id="sendMail" data-t="sendMail"></button>
+      <button class="btn ghost" id="saveFile" data-t="saveFile"></button>
+      <button class="btn ghost" id="previewIt" data-t="preview"></button>
+      <button class="btn ghost wide" id="makeAgain" data-t="makeAgain"></button>
+    </div>
+    <div class="how"><b data-t="howSendT"></b><ol><li data-t="howSend1"></li><li data-t="howSend2"></li><li data-t="howSend3"></li></ol></div>
+  </section>
+
+  <!-- 받은 소리사진 열기 / 듣기 -->
+  <section class="view" id="v-play" hidden>
+    <div class="top"><button class="back" data-home data-t="home"></button><h2 data-t="openTitle"></h2><span style="width:48px"></span></div>
+
+    <div id="openBox">
+      <label class="drop filepick" id="dropZone">
+        <input type="file" id="openIn" accept=".jpg,.jpeg,image/jpeg">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>
+        <div><b data-t="openPick"></b></div>
+        <div class="note" data-t="openHint"></div>
+      </label>
+      <div class="how" style="margin-top:14px"><b data-t="howOpenT"></b><ol><li data-t="howOpen1"></li><li data-t="howOpen2"></li></ol></div>
+      <button class="linkish" id="trySample" data-t="trySample" style="display:block;margin:10px auto 0"></button>
+    </div>
+
+    <div class="warn" id="noVoice" hidden></div>
+
+    <div id="playBox" hidden style="display:flex;flex-direction:column;gap:16px">
+      <p class="from" id="fromLine"></p>
+      <div class="polo" id="playPolo">
+        <canvas id="pc"></canvas>
+        <button class="hint" id="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg></button>
+      </div>
+      <div class="actions">
+        <button class="btn wide" id="playBtn"></button>
+        <button class="btn ghost" id="videoBtn" data-t="video"></button>
+        <button class="btn ghost" id="openOther" data-t="openOther"></button>
+        <button class="btn ghost wide" id="meToo" data-t="meToo"></button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="overlay" id="printOverlay" hidden>
+  <div class="printer-stage" id="overlayStage"></div>
+  <div class="msg" id="printMsg"></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function toast(msg,ms=2800){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms);}
+
+/* ================= 언어 ================= */
+const T={
+ko:{lead:'사진 한 장에 10초의 목소리를.\n평소에 못 했던 말을 사진에 담아 보내요.',make:'소리사진 만들기',open:'받은 소리사진 열기',back:'← 처음',home:'← 처음',
+ makeTitle:'소리사진 만들기',s1:'1. 사진 고르기',pickPhoto:'눌러서 사진 고르기',s2:'2. 목소리 녹음',max10:'최대 10초',pickAudio:'녹음 파일 고르기',
+ recIdle:'버튼을 누르고 말하세요. 10초가 되면 저절로 멈춰요.',recOn:'듣고 있어요… 다 말하면 버튼을 한 번 더 눌러요.',recShort:'너무 짧아요. 다시 눌러서 말해 주세요.',
+ recDone:'녹음됐어요. 다시 누르면 새로 녹음해요.',noMic:'이 화면에서는 마이크를 쓸 수 없어요. 미리 녹음해 둔 파일을 "녹음 파일 고르기"로 넣어 주세요.',noRec:'이 브라우저는 녹음을 지원하지 않아요.',
+ listen:'▶ 들어보기',stop:'■ 멈추기',sec:'초',audioIn:'음성 파일을 넣었어요.',audioLong:'10초보다 길어서 앞 10초만 담아요.',
+ s3:'3. 사진이 살아나는 방식',mGlow:'빛이 번지기',mZoom:'천천히 다가가기',mBreath:'목소리에 맞춰 숨쉬기',
+ s4:'4. 사진 아래 손글씨',capLabel:'흰 여백에 손글씨로 새겨져요',fromLabel:'보내는 사람',capDefault:'늘 고맙고, 많이 사랑한다',fromDefault:'아빠',
+ needPhoto:'사진을 먼저 골라 주세요',needVoice:'목소리를 녹음해 주세요',print:'사진 인화하기',printing:'인화하는 중…',printed:'소리사진이 나왔어요',
+ doneTitle:'완성',sendMail:'이메일로 보내기',saveFile:'파일에 저장',preview:'▶ 미리 들어보기',makeAgain:'새로 만들기',
+ howSendT:'보내는 방법',howSend1:'"이메일로 보내기"를 누르고 메일 앱을 고르세요.',howSend2:'사진이 첨부되고, 듣는 방법이 본문에 자동으로 들어가요.',howSend3:'카톡이나 문자로 보내면 사진이 다시 압축되면서 목소리가 지워져요. 꼭 이메일로 보내세요.',
+ openTitle:'받은 소리사진',openPick:'눌러서 소리사진 고르기',openHint:'메일로 받은 폴라로이드 사진(.jpg)을 골라요',
+ howOpenT:'아이폰에서 여는 방법',howOpen1:'메일의 첨부 사진을 길게 눌러 "파일에 저장"을 고르세요. (사진 앱에 저장하면 목소리가 지워질 수 있어요)',howOpen2:'위 칸을 누르고 "파일 선택"에서 그 사진을 고르세요.',
+ trySample:'예시 소리사진으로 체험해 보기',noVoiceMsg:'이 사진에는 목소리가 없어요. 보내는 중에 지워졌을 수 있어요. 메일의 첨부 사진을 "파일에 저장"한 다음, 그 파일로 다시 열어 보세요.',
+ play:'▶ 목소리 듣기',video:'동영상으로 저장',openOther:'다른 사진 열기',meToo:'나도 만들어 보기',fromWho:'{from}의 소리사진',
+ makingVideo:'만드는 중…',videoSaved:'동영상을 저장했어요',videoShare:'공유 화면에서 "비디오 저장"을 누르면 사진 앱에 들어가요',videoFail:'이 화면에서는 동영상을 만들 수 없어요. 사파리나 크롬에서 열어 주세요.',
+ saved:'파일로 저장했어요',savedHint:'공유 화면에서 "파일에 저장"을 고르세요',saveFail:'이 화면에서는 저장할 수 없어요. 사파리나 크롬에서 열어 주세요.',
+ mailSubject:'{from}의 소리사진이 도착했어요',
+ mailFallback:'메일 앱이 열리면 방금 저장된 사진을 직접 첨부해 주세요.',badFile:'이 파일은 열 수 없어요. 메일로 받은 .jpg 사진을 골라 주세요.',sizeNote:'사진 {p}KB + 목소리 {a}KB',
+ cantPlay:'이 기기에서 재생할 수 없는 소리 형식이에요.',sampleCap:'우리의 바닷가',sampleFrom:'Photo Whisper'},
+en:{lead:'Ten seconds of your voice inside one photo.\nSay what you never quite said, and send it as a picture.',make:'Make a voice photo',open:'Open a voice photo',back:'← Home',home:'← Home',
+ makeTitle:'New voice photo',s1:'1. Choose a photo',pickPhoto:'Tap to choose a photo',s2:'2. Record your voice',max10:'up to 10 seconds',pickAudio:'Choose an audio file',
+ recIdle:'Tap the button and speak. It stops by itself at 10 seconds.',recOn:'Listening… tap again when you are done.',recShort:'Too short. Tap and try again.',
+ recDone:'Recorded. Tap again to record over it.',noMic:'The microphone is not available here. Use "Choose an audio file" instead.',noRec:'This browser cannot record audio.',
+ listen:'▶ Listen',stop:'■ Stop',sec:'s',audioIn:'Audio file added.',audioLong:'Longer than 10 seconds, so only the first 10 seconds are kept.',
+ s3:'3. How the photo comes alive',mGlow:'Soft light',mZoom:'Slow zoom',mBreath:'Breathes with the voice',
+ s4:'4. A line under the photo',capLabel:'Written by hand in the white border',fromLabel:'From',capDefault:'Thank you, always. Love you.',fromDefault:'Dad',
+ needPhoto:'Choose a photo first',needVoice:'Record your voice',print:'Print the photo',printing:'Printing…',printed:'Your voice photo is ready',
+ doneTitle:'Done',sendMail:'Send by email',saveFile:'Save to Files',preview:'▶ Preview',makeAgain:'Make another',
+ howSendT:'How to send',howSend1:'Tap "Send by email" and choose your mail app.',howSend2:'The photo is attached and the listening steps go in the message.',howSend3:'Messages and KakaoTalk compress photos and erase the voice. Always send by email.',
+ openTitle:'Voice photo',openPick:'Tap to choose a voice photo',openHint:'Pick the polaroid photo (.jpg) you got by email',
+ howOpenT:'On iPhone',howOpen1:'In Mail, press and hold the attached photo and choose "Save to Files". (Saving to Photos may erase the voice.)',howOpen2:'Tap the box above, choose "Browse", and pick that photo.',
+ trySample:'Try a sample voice photo',noVoiceMsg:'This photo has no voice in it. It may have been erased on the way. Save the email attachment to Files and open that file instead.',
+ play:'▶ Play the voice',video:'Save as video',openOther:'Open another',meToo:'Make my own',fromWho:'A voice photo from {from}',
+ makingVideo:'Making…',videoSaved:'Video saved',videoShare:'Choose "Save Video" to put it in Photos',videoFail:'Videos cannot be made here. Open the app in Safari or Chrome.',
+ saved:'Saved as a file',savedHint:'Choose "Save to Files" on the share sheet',saveFail:'Saving is not available here. Open the app in Safari or Chrome.',
+ mailSubject:'A voice photo from {from}',
+ mailFallback:'When your mail app opens, attach the photo that was just saved.',badFile:'This file cannot be opened. Choose the .jpg photo from the email.',sizeNote:'photo {p}KB + voice {a}KB',
+ cantPlay:'This device cannot play this audio format.',sampleCap:'Our beach',sampleFrom:'Photo Whisper'}};
+let lang=(()=>{try{const s=localStorage.getItem('pw_lang');if(s)return s;}catch(e){}return (navigator.language||'ko').toLowerCase().startsWith('ko')?'ko':'en';})();
+function t(k,vars){let s=(T[lang][k]??T.ko[k]??k);if(vars)for(const v in vars)s=s.replaceAll('{'+v+'}',vars[v]);return s;}
+function applyLang(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll('[data-t]').forEach(el=>{const s=t(el.dataset.t);if(s.includes('\n')){el.textContent='';s.split('\n').forEach((p,i)=>{if(i)el.append(document.createElement('br'));el.append(p);});}else el.textContent=s;});
+  $('langBtn').textContent=lang==='ko'?'English':'한국어';
+  if(!$('capIn').dataset.touched)$('capIn').value=t('capDefault');
+  if(!$('fromIn').dataset.touched)$('fromIn').value=t('fromDefault');
+  $('playRec').textContent=recAudio?t('stop'):t('listen');
+  if(!rec||rec.state!=='recording')$('recNote').textContent=draft.audio?t('recDone'):t('recIdle');
+  checkPrint();if(cur)paintPlayer();
+}
+$('langBtn').onclick=()=>{lang=lang==='ko'?'en':'ko';try{localStorage.setItem('pw_lang',lang)}catch(e){};applyLang();};
+['capIn','fromIn'].forEach(id=>$(id).addEventListener('input',()=>$(id).dataset.touched='1'));
+
+/* ================= 화면 이동 ================= */
+function show(name){document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+name);scrollTo(0,0);stopPlayback();stopPlayRec();}
+document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>{show('home');printHome();});
+
+/* ================= 소리사진 파일 형식 =================
+   [폴라로이드 JPEG][목소리 바이트][메타 JSON][메타 길이 4B][목소리 길이 4B]["PWHSPR01" 8B]
+   JPEG 뒷부분에 붙인 데이터는 사진 앱·메일이 무시하므로 평범한 사진으로 보여요. */
+const MAGIC='PWHSPR01';
+async function packVoicePhoto(jpegBlob,audioBlob,meta){
+  const enc=new TextEncoder(),mb=enc.encode(JSON.stringify(meta)),ab=new Uint8Array(await audioBlob.arrayBuffer());
+  const tail=new Uint8Array(16);const dv=new DataView(tail.buffer);dv.setUint32(0,mb.length);dv.setUint32(4,ab.length);tail.set(enc.encode(MAGIC),8);
+  return new Blob([jpegBlob,ab,mb,tail],{type:'image/jpeg'});
+}
+async function unpackVoicePhoto(file){
+  const u=new Uint8Array(await file.arrayBuffer());
+  if(u.length<20||u[0]!==0xFF||u[1]!==0xD8)return {bad:true};
+  const n=u.length,magic=new TextDecoder().decode(u.slice(n-8));
+  if(magic!==MAGIC)return {jpeg:new Blob([u],{type:'image/jpeg'}),noVoice:true};
+  const dv=new DataView(u.buffer,u.byteOffset);const ml=dv.getUint32(n-16),al=dv.getUint32(n-12);
+  const mEnd=n-16,mStart=mEnd-ml,aStart=mStart-al;if(aStart<2)return {bad:true};
+  let meta={};try{meta=JSON.parse(new TextDecoder().decode(u.slice(mStart,mEnd)));}catch(e){return {bad:true};}
+  return {jpeg:new Blob([u.slice(0,aStart)],{type:'image/jpeg'}),audio:new Blob([u.slice(aStart,mStart)],{type:meta.audioType||'audio/mp4'}),meta};
+}
+
+/* ================= 폴라로이드 만들기 ================= */
+const PW=1080,PAD=60,PH=1200,FOOT=300,PHT=PAD+PH+FOOT;
+async function fontReady(){try{await Promise.race([document.fonts.load('80px "Nanum Pen Script"'),new Promise(r=>setTimeout(r,2500))]);}catch(e){}}
+function coverDraw(ctx,img,x,y,w,h){const ir=img.width/img.height,r=w/h;let sw,sh,sx,sy;if(ir>r){sh=img.height;sw=sh*r;sx=(img.width-sw)/2;sy=0;}else{sw=img.width;sh=sw/r;sx=0;sy=(img.height-sh)/2;}ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);}
+function waveMark(ctx,x,y,s,color){ctx.strokeStyle=color;ctx.lineWidth=s*.11;ctx.lineCap='round';[.35,.7,1,.7,.45].forEach((h,i)=>{const cx=x+i*s*.24;ctx.beginPath();ctx.moveTo(cx,y-h*s*.5);ctx.lineTo(cx,y+h*s*.5);ctx.stroke();});}
+async function composePolaroid(img,caption,from){
+  await fontReady();
+  const c=document.createElement('canvas');c.width=PW;c.height=PHT;const x=c.getContext('2d');
+  x.fillStyle='#fbfaf7';x.fillRect(0,0,PW,PHT);
+  coverDraw(x,img,PAD,PAD,PW-PAD*2,PH);
+  x.fillStyle='rgba(0,0,0,.04)';x.fillRect(PAD,PAD+PH,PW-PAD*2,2);
+  x.fillStyle='#2b2b2b';x.textBaseline='middle';
+  let fs=86;x.font=`${fs}px "Nanum Pen Script", cursive`;while(x.measureText(caption).width>PW-PAD*2-150&&fs>48){fs-=4;x.font=`${fs}px "Nanum Pen Script", cursive`;}
+  x.fillText(caption,PAD+10,PAD+PH+FOOT*.40);
+  if(from){x.font='56px "Nanum Pen Script", cursive';x.fillStyle='#6a6a6a';x.textAlign='right';x.fillText('— '+from,PW-PAD-10,PAD+PH+FOOT*.74);x.textAlign='left';}
+  waveMark(x,PW-PAD-112,PAD+PH+FOOT*.38,64,'#9a9a9a');
+  return {canvas:c,rect:{x:PAD,y:PAD,w:PW-PAD*2,h:PH}};
+}
+function canvasBlob(c,type='image/jpeg',q=.88){return new Promise(r=>c.toBlob(r,type,q));}
+
+/* ================= 예시 사진·소리 ================= */
+function sampleScene(w=900,h=1125){
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+  const hz=h*.6;let g=x.createLinearGradient(0,0,0,hz);g.addColorStop(0,'#2b3b6b');g.addColorStop(.55,'#c96a7c');g.addColorStop(1,'#f5b36c');x.fillStyle=g;x.fillRect(0,0,w,hz);
+  let s=x.createRadialGradient(w*.5,hz,0,w*.5,hz,w*.38);s.addColorStop(0,'rgba(255,232,175,.95)');s.addColorStop(1,'rgba(255,200,140,0)');x.fillStyle=s;x.fillRect(0,0,w,hz);
+  x.fillStyle='#ffe4a9';x.beginPath();x.arc(w*.5,hz,w*.11,Math.PI,0);x.fill();
+  g=x.createLinearGradient(0,hz,0,h*.83);g.addColorStop(0,'#d98c70');g.addColorStop(1,'#37487a');x.fillStyle=g;x.fillRect(0,hz,w,h*.83-hz);
+  for(let i=0;i<14;i++){const y=hz+(i+1)*(h*.23)/15,l=w*(.08+i*.022);x.strokeStyle=`rgba(255,226,182,${.55-i*.03})`;x.lineWidth=3;x.beginPath();x.moveTo(w*.5-l/2,y);x.lineTo(w*.5+l/2,y);x.stroke();}
+  x.fillStyle='#e8c597';x.fillRect(0,h*.83,w,h*.17);
+  const fy=h*.88;x.fillStyle='#2a2238';
+  const person=(px,ph)=>{x.beginPath();x.arc(px,fy-ph,ph*.12,0,7);x.fill();x.beginPath();x.moveTo(px-ph*.13,fy-ph*.86);x.lineTo(px+ph*.13,fy-ph*.86);x.lineTo(px+ph*.1,fy-ph*.38);x.lineTo(px-ph*.1,fy-ph*.38);x.fill();x.fillRect(px-ph*.09,fy-ph*.4,ph*.07,ph*.4);x.fillRect(px+ph*.02,fy-ph*.4,ph*.07,ph*.4);};
+  person(w*.42,h*.22);person(w*.56,h*.13);
+  x.strokeStyle='#2a2238';x.lineWidth=w*.012;x.lineCap='round';x.beginPath();x.moveTo(w*.42+h*.026,fy-h*.176);x.lineTo(w*.56-h*.018,fy-h*.091);x.stroke();
+  return c;
+}
+function sampleMelodyWav(){ // 오르골 같은 6초 멜로디 (예시용)
+  const sr=16000,dur=6.2,n=Math.floor(sr*dur),d=new Float32Array(n);
+  const notes=[[0,659],[.45,784],[.9,880],[1.35,784],[1.8,659],[2.5,587],[2.95,659],[3.4,523],[4.1,659],[4.6,587],[5.1,523]];
+  for(const [st,f] of notes){const s0=Math.floor(st*sr);for(let i=0;i<sr*1.1&&s0+i<n;i++){const tt=i/sr,e=Math.exp(-tt*3.2);d[s0+i]+=.28*e*(Math.sin(2*Math.PI*f*tt)+.35*Math.sin(4*Math.PI*f*tt));}}
+  const b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>[...s].forEach((ch,i)=>v.setUint8(o+i,ch.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);
+  return new Blob([b],{type:'audio/wav'});
+}
+let sampleCache=null;
+async function sampleFile(){
+  if(sampleCache&&sampleCache.lang===lang)return sampleCache.file;
+  const {canvas,rect}=await composePolaroid(sampleScene(),t('sampleCap'),t('sampleFrom'));
+  const jpg=await canvasBlob(canvas);
+  const blob=await packVoicePhoto(jpg,sampleMelodyWav(),{v:1,from:t('sampleFrom'),caption:t('sampleCap'),motion:'glow',dur:6.2,audioType:'audio/wav',rect,sample:true});
+  const file=new File([blob],'photowhisper-sample.jpg',{type:'image/jpeg'});sampleCache={lang,file,rect,url:URL.createObjectURL(jpg)};return file;
+}
+
+/* ================= 프린터 ================= */
+function buildPrinter(stage,imgURL,rect){
+  stage.innerHTML=`<div class="print-clip"><div class="print-photo"><div class="pic"><img alt=""><div class="develop"></div></div></div></div>
+  <div class="printer"><div class="grill">${'<i></i>'.repeat(8)}</div><span class="led"></span><div class="brand">Photo Whisper</div></div>`;
+  stage.querySelector('img').src=imgURL;
+  const dev=stage.querySelector('.develop');
+  Object.assign(dev.style,{left:rect.x/PW*100+'%',top:rect.y/PHT*100+'%',width:rect.w/PW*100+'%',height:rect.h/PHT*100+'%'});
+  return {photo:stage.querySelector('.print-photo'),dev,led:stage.querySelector('.led')};
+}
+let actx=null;
+function printSound(dur){
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();const tt=actx.currentTime;
+    const o=actx.createOscillator(),g=actx.createGain(),lfo=actx.createOscillator(),lg=actx.createGain(),f=actx.createBiquadFilter();
+    o.type='sawtooth';o.frequency.value=92;lfo.frequency.value=14;lg.gain.value=18;lfo.connect(lg);lg.connect(o.frequency);f.type='lowpass';f.frequency.value=900;
+    g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(.06,tt+.05);g.gain.setValueAtTime(.06,tt+dur-.1);g.gain.linearRampToValueAtTime(0,tt+dur);
+    o.connect(f);f.connect(g);g.connect(actx.destination);o.start(tt);lfo.start(tt);o.stop(tt+dur);lfo.stop(tt+dur);}catch(e){}
+}
+function runPrint({photo,dev,led},{sound=false}={}){
+  if(reduceMotion){photo.style.transform='translateY(0)';dev.style.opacity=0;return Promise.resolve();}
+  led.classList.add('busy');if(sound)printSound(2.3);
+  return photo.animate([{transform:'translateY(100%)'},{transform:'translateY(78%)',offset:.15},{transform:'translateY(74%)',offset:.22},{transform:'translateY(46%)',offset:.45},
+    {transform:'translateY(42%)',offset:.52},{transform:'translateY(14%)',offset:.78},{transform:'translateY(10%)',offset:.85},{transform:'translateY(0)'}],
+    {duration:2300,easing:'linear',fill:'forwards'}).finished.then(()=>{led.classList.remove('busy');return dev.animate([{opacity:1},{opacity:0}],{duration:1600,easing:'ease-out',fill:'forwards'}).finished;});
+}
+async function printHome(sound=false){await sampleFile();runPrint(buildPrinter($('homeStage'),sampleCache.url,sampleCache.rect),{sound});}
+
+/* ================= 만들기 ================= */
+let draft={};
+function resetDraft(){
+  draft={photo:null,audio:null,audioType:'',dur:0,motion:'glow'};
+  $('photoPrev').hidden=true;$('photoIn').value='';$('audioIn').value='';$('playRec').hidden=true;$('recTime').textContent='0.0'+t('sec');
+  $('recNote').textContent=t('recIdle');delete $('capIn').dataset.touched;delete $('fromIn').dataset.touched;
+  $('capIn').value=t('capDefault');$('fromIn').value=t('fromDefault');setPressed('motionRow','m','glow');ring(0);checkPrint();
+}
+function setPressed(row,key,val){[...$(row).children].forEach(c=>c.setAttribute('aria-pressed',c.dataset[key]===val));}
+$('motionRow').onclick=e=>{const b=e.target.closest('button');if(!b)return;draft.motion=b.dataset.m;setPressed('motionRow','m',b.dataset.m);};
+function checkPrint(){const b=$('printBtn');if(!b)return;b.disabled=!(draft.photo&&draft.audio);b.textContent=!draft.photo?t('needPhoto'):!draft.audio?t('needVoice'):t('print');}
+$('goMake').onclick=()=>{resetDraft();show('make');};
+$('photoIn').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const img=await createImageBitmap(f);draft.photo=img;$('photoPrev').src=URL.createObjectURL(f);$('photoPrev').hidden=false;}
+  catch(err){try{const i=new Image();i.src=URL.createObjectURL(f);await i.decode();draft.photo=i;$('photoPrev').src=i.src;$('photoPrev').hidden=false;}catch(e2){toast(t('badFile'));}}
+  checkPrint();
+};
+let rec=null,recStream=null,recStart=0,recTick=null,chunks=[];
+function ring(p){$('ringC').style.strokeDashoffset=264*(1-p);}
+function setRecIcon(on){$('recIc').innerHTML=on?'<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>':'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';}
+$('recBtn').onclick=async()=>{
+  if(rec&&rec.state==='recording'){rec.stop();return;}
+  stopPlayRec();
+  try{recStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});}catch(e){$('recNote').textContent=t('noMic');return;}
+  const types=['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'];
+  const mt=window.MediaRecorder?types.find(x=>MediaRecorder.isTypeSupported(x)):null;
+  try{rec=new MediaRecorder(recStream,mt?{mimeType:mt,audioBitsPerSecond:48000}:undefined);}catch(e){$('recNote').textContent=t('noRec');recStream.getTracks().forEach(x=>x.stop());return;}
+  chunks=[];rec.ondataavailable=ev=>ev.data.size&&chunks.push(ev.data);
+  rec.onstop=()=>{
+    clearInterval(recTick);recStream.getTracks().forEach(x=>x.stop());setRecIcon(false);
+    const dur=Math.min(10,(performance.now()-recStart)/1000);
+    if(dur<.6){$('recNote').textContent=t('recShort');ring(0);return;}
+    const type=(rec.mimeType||mt||'audio/webm').split(';')[0];
+    draft.audio=new Blob(chunks,{type});draft.audioType=type;draft.dur=dur;
+    $('recTime').textContent=dur.toFixed(1)+t('sec');$('playRec').hidden=false;$('playRec').textContent=t('listen');$('recNote').textContent=t('recDone');checkPrint();
+  };
+  rec.start(250);recStart=performance.now();setRecIcon(true);$('recNote').textContent=t('recOn');
+  recTick=setInterval(()=>{const s=(performance.now()-recStart)/1000;$('recTime').textContent=Math.min(10,s).toFixed(1)+t('sec');ring(Math.min(1,s/10));if(s>=10&&rec.state==='recording')rec.stop();},100);
+};
+$('audioIn').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;stopPlayRec();
+  const a=new Audio(URL.createObjectURL(f));
+  const dur=await new Promise(r=>{a.onloadedmetadata=()=>r(a.duration);a.onerror=()=>r(0);setTimeout(()=>r(0),4000);});
+  draft.audio=f;draft.audioType=f.type||'audio/mp4';draft.dur=isFinite(dur)&&dur?Math.min(dur,10):10;
+  $('recTime').textContent=draft.dur.toFixed(1)+t('sec');ring(draft.dur/10);$('playRec').hidden=false;$('playRec').textContent=t('listen');
+  $('recNote').textContent=dur>10.5?t('audioLong'):t('audioIn');checkPrint();
+};
+let recAudio=null;
+function stopPlayRec(){if(recAudio){recAudio.pause();recAudio=null;}const b=$('playRec');if(b)b.textContent=t('listen');}
+$('playRec').onclick=()=>{
+  if(recAudio){stopPlayRec();return;}
+  recAudio=new Audio(URL.createObjectURL(draft.audio));$('playRec').textContent=t('stop');
+  recAudio.onended=stopPlayRec;recAudio.ontimeupdate=()=>{if(recAudio&&recAudio.currentTime>=10.1)stopPlayRec();};
+  recAudio.play().catch(()=>{stopPlayRec();toast(t('cantPlay'));});
+};
+
+let made=null; // {file,url,rect,meta}
+$('printBtn').onclick=async()=>{
+  const btn=$('printBtn');btn.disabled=true;
+  const caption=$('capIn').value.trim(),from=$('fromIn').value.trim();
+  const ov=$('printOverlay');ov.hidden=false;$('printMsg').textContent=t('printing');
+  const {canvas,rect}=await composePolaroid(draft.photo,caption,from);
+  const jpg=await canvasBlob(canvas);
+  const meta={v:1,from,caption,motion:draft.motion,dur:+draft.dur.toFixed(2),audioType:draft.audioType,rect,created:new Date().toISOString()};
+  const blob=await packVoicePhoto(jpg,draft.audio,meta);
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const file=new File([blob],`photowhisper-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.jpg`,{type:'image/jpeg'});
+  const url=URL.createObjectURL(jpg);
+  made={file,url,rect,meta,jpgSize:jpg.size,audioSize:draft.audio.size};
+  await runPrint(buildPrinter($('overlayStage'),url,rect),{sound:true});
+  $('printMsg').textContent=t('printed');
+  setTimeout(()=>{ov.hidden=true;$('doneImg').src=url;show('done');btn.disabled=false;
+    toast(t('sizeNote',{p:Math.round(made.jpgSize/1024),a:Math.max(1,Math.round(made.audioSize/1024))}));},900);
+};
+$('makeAgain').onclick=()=>{resetDraft();show('make');};
+$('previewIt').onclick=async()=>{const r=await unpackVoicePhoto(made.file);openUnpacked(r);};
+
+/* ================= 저장·보내기 ================= */
+let dl=null;(async()=>{try{if(window.claude?.use)dl=await window.claude.use('downloads');}catch(e){}})();
+async function saveBlob(file,hintKey){
+  if(dl){try{await dl.save({filename:file.name,data:file});toast(t('saved'));return true;}catch(e){toast(t('saveFail'));return false;}}
+  if(window.claude?.use){toast(t('saveFail'),4200);return false;}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return true;}catch(e){if(e.name==='AbortError')return false;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();a.remove();toast(t('saved'));return true;
+}
+$('saveFile').onclick=()=>{if(navigator.canShare&&!dl&&!window.claude?.use)toast(t('savedHint'));saveBlob(made.file);};
+function mailBody(from){
+  const url=location.origin+location.pathname;
+  return `${t('mailSubject',{from})}.\n\n`+
+`[한국어] 듣는 방법\n1. 첨부된 사진을 길게 눌러 "파일에 저장"\n2. ${url} 을 열고 "받은 소리사진 열기"\n\n`+
+`[English] How to listen\n1. Press and hold the attached photo and choose "Save to Files"\n2. Open ${url} and tap "Open a voice photo"`;
+}
+$('sendMail').onclick=async()=>{
+  const from=made.meta.from||'Photo Whisper',subject=t('mailSubject',{from}),body=mailBody(from);
+  if(!window.claude?.use&&navigator.canShare&&navigator.canShare({files:[made.file]})){
+    try{await navigator.share({files:[made.file],title:subject,text:body});return;}catch(e){if(e.name==='AbortError')return;}
+  }
+  const ok=await saveBlob(made.file);
+  if(ok&&!window.claude?.use){toast(t('mailFallback'),5000);location.href=`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;}
+};
+
+/* ================= 받은 소리사진 열기 ================= */
+$('goOpen').onclick=()=>{resetOpen();show('play');};
+$('meToo').onclick=()=>{resetDraft();show('make');};
+$('openOther').onclick=()=>{resetOpen();};
+function resetOpen(){stopPlayback();cur=null;$('openBox').hidden=false;$('playBox').hidden=true;$('noVoice').hidden=true;$('openIn').value='';}
+$('openIn').onchange=e=>{const f=e.target.files[0];if(f)openFile(f);};
+const dz=$('dropZone');
+['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('over');}));
+dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)openFile(f);});
+$('trySample').onclick=async()=>openFile(await sampleFile());
+async function openFile(f){const r=await unpackVoicePhoto(f);if(r.bad){toast(t('badFile'));return;}show('play');openUnpacked(r);}
+
+let cur=null,bmp=null,audio=null,raf=0,playing=false,t0=0,analyser=null,ab=null,actxV=null,srcNode=null,level=0;
+const pc=$('pc'),px=pc.getContext('2d');
+const motes=Array.from({length:26},()=>({x:Math.random(),y:Math.random(),r:.4+Math.random()*1.4,s:.15+Math.random()*.4,p:Math.random()*6}));
+async function openUnpacked(r){
+  stopPlayback();
+  bmp=await createImageBitmap(r.jpeg).catch(()=>null);if(!bmp){toast(t('badFile'));return;}
+  cur={audio:r.audio||null,meta:r.meta||{}};
+  if(!cur.meta.rect)cur.meta.rect={x:bmp.width*PAD/PW,y:bmp.width*PAD/PW,w:bmp.width*(PW-PAD*2)/PW,h:bmp.width*PH/PW};
+  pc.width=bmp.width;pc.height=bmp.height;
+  $('openBox').hidden=true;$('playBox').hidden=false;
+  $('noVoice').hidden=!r.noVoice;$('noVoice').textContent=t('noVoiceMsg');
+  const rc=cur.meta.rect;Object.assign($('hint').style,{left:(rc.x+rc.w-14*bmp.width/PW)/bmp.width*100+'%',top:(rc.y+rc.h-14*bmp.width/PW)/bmp.height*100+'%'});
+  $('hint').hidden=!cur.audio;
+  paintPlayer();draw(0,false);
+  if(!cur.audio)$('playBox').scrollIntoView({block:'start'});
+}
+function paintPlayer(){
+  if(!cur)return;
+  $('fromLine').textContent=cur.meta.from?t('fromWho',{from:cur.meta.from}):'';
+  $('playBtn').textContent=playing?t('stop'):t('play');$('playBtn').disabled=!cur.audio;$('videoBtn').disabled=!cur.audio;
+  $('noVoice').textContent=t('noVoiceMsg');
+}
+function readLevel(){if(!analyser)return playing?.35+.3*Math.abs(Math.sin(performance.now()/180)):0;
+  analyser.getByteTimeDomainData(ab);let s=0;for(let i=0;i<ab.length;i++){const v=(ab[i]-128)/128;s+=v*v;}return Math.min(1,Math.sqrt(s/ab.length)*4);}
+function drawScene(ctx,W,H,tm,live,lv){
+  // 전체 폴라로이드를 그린 뒤, 사진 칸만 움직임을 줘요
+  ctx.drawImage(bmp,0,0,W,H);
+  if(!live)return;
+  const k=W/bmp.width,rc=cur.meta.rect,rx=rc.x*k,ry=rc.y*k,rw=rc.w*k,rh=rc.h*k,motion=cur.meta.motion||'glow';
+  ctx.save();ctx.beginPath();ctx.rect(rx,ry,rw,rh);ctx.clip();
+  let s=1,oy=0;
+  if(motion==='zoom'){const p=Math.min(1,(tm-t0)/11000);s=1+.16*p;oy=-rh*.04*p;}
+  if(motion==='breath')s=1.015+lv*.05;
+  if(motion==='glow')s=1+.02*Math.sin((tm-t0)/2200);
+  ctx.translate(rx+rw/2,ry+rh/2+oy);ctx.scale(s,s);ctx.drawImage(bmp,rc.x,rc.y,rc.w,rc.h,-rw/2,-rh/2,rw,rh);ctx.setTransform(1,0,0,1,0,0);
+  if(motion==='glow'){
+    const kk=(tm-t0)/1000,lx=rx+rw*(.5+.45*Math.sin(kk*.5)),ly=ry+rh*(.3+.15*Math.cos(kk*.4));
+    const g=ctx.createRadialGradient(lx,ly,0,lx,ly,rw*.7);g.addColorStop(0,'rgba(255,214,160,.35)');g.addColorStop(1,'rgba(255,190,140,0)');
+    ctx.globalCompositeOperation='screen';ctx.fillStyle=g;ctx.fillRect(rx,ry,rw,rh);
+    motes.forEach(m=>{const y=((m.y-kk*m.s*.06)%1+1)%1,x=m.x+Math.sin(kk*.6+m.p)*.02;ctx.fillStyle=`rgba(255,240,210,${.25+.35*Math.abs(Math.sin(kk+m.p))})`;ctx.beginPath();ctx.arc(rx+x*rw,ry+y*rh,m.r*rw/300,0,7);ctx.fill();});
+    ctx.globalCompositeOperation='source-over';
+  }
+  const v=ctx.createRadialGradient(rx+rw/2,ry+rh/2,rw*.35,rx+rw/2,ry+rh/2,rw*.9);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.3)');ctx.fillStyle=v;ctx.fillRect(rx,ry,rw,rh);
+  // 소리 막대
+  ctx.fillStyle='rgba(255,255,255,.92)';const bw=rw*.008,gap=rw*.009,bh=rh*.04;
+  for(let i=0;i<20;i++){const h=Math.max(bw,bh*lv*(.4+.6*Math.abs(Math.sin(tm/120+i*.8))));ctx.fillRect(rx+rw*.04+i*(bw+gap),ry+rh*.95-h/2,bw,h);}
+  ctx.restore();
+}
+function draw(tm,live){level=level*.7+readLevel()*.3;drawScene(px,pc.width,pc.height,tm,live,level);}
+function loop(tm){draw(tm,true);if(playing)raf=requestAnimationFrame(loop);}
+$('hint').onclick=()=>togglePlay();$('playBtn').onclick=()=>togglePlay();
+function togglePlay(){playing?stopPlayback():startPlayback();}
+function startPlayback(){
+  if(!cur?.audio)return;stopPlayback();playing=true;t0=performance.now();$('hint').hidden=true;paintPlayer();
+  audio=new Audio(URL.createObjectURL(cur.audio));audio.playsInline=true;
+  try{actxV=actxV||new (window.AudioContext||window.webkitAudioContext)();actxV.resume();
+    srcNode=actxV.createMediaElementSource(audio);analyser=actxV.createAnalyser();analyser.fftSize=512;ab=new Uint8Array(512);srcNode.connect(analyser);analyser.connect(actxV.destination);}catch(e){analyser=null;}
+  audio.onended=()=>setTimeout(stopPlayback,700);
+  audio.ontimeupdate=()=>{if(audio&&audio.currentTime>=10.2){audio.pause();setTimeout(stopPlayback,500);}};
+  audio.play().catch(()=>{toast(t('cantPlay'));stopPlayback();});
+  raf=requestAnimationFrame(loop);
+}
+function stopPlayback(){
+  if(!playing&&!audio)return;playing=false;cancelAnimationFrame(raf);
+  if(audio){audio.pause();audio=null;}
+  try{srcNode&&srcNode.disconnect();analyser&&analyser.disconnect();}catch(e){}srcNode=null;analyser=null;
+  if(cur){$('hint').hidden=!cur.audio;paintPlayer();draw(0,false);}
+}
+
+/* ================= 동영상으로 저장 ================= */
+$('videoBtn').onclick=async()=>{
+  if(!cur?.audio)return;
+  if(window.claude?.use&&!dl){toast(t('videoFail'),4200);return;}
+  const btn=$('videoBtn');btn.disabled=true;btn.textContent=t('makingVideo');stopPlayback();
+  try{
+    const W=720,H=Math.round(W*bmp.height/bmp.width)&~1;
+    const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+    const a=new Audio(URL.createObjectURL(cur.audio));a.playsInline=true;
+    const ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
+    const src=ac.createMediaElementSource(a),dest=ac.createMediaStreamDestination(),an=ac.createAnalyser();an.fftSize=512;const buf=new Uint8Array(512);
+    src.connect(an);an.connect(dest);
+    const stream=new MediaStream([...c.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+    const types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+    const mt=types.find(y=>window.MediaRecorder&&MediaRecorder.isTypeSupported(y));
+    const mr=new MediaRecorder(stream,mt?{mimeType:mt,videoBitsPerSecond:1500000}:undefined);const ch=[];mr.ondataavailable=e=>e.data.size&&ch.push(e.data);
+    const done=new Promise(r=>mr.onstop=r);
+    let lv=0;const start=performance.now();t0=start+1000; // 첫 1초는 그냥 사진처럼
+    const paint=()=>{const tm=performance.now();an.getByteTimeDomainData(buf);let s=0;for(const v of buf){const d=(v-128)/128;s+=d*d;}lv=lv*.7+Math.min(1,Math.sqrt(s/buf.length)*4)*.3;
+      drawScene(x,W,H,tm,tm>=t0,lv);};
+    paint();mr.start(200);
+    await new Promise(r=>setTimeout(r,1000));await a.play();
+    const total=Math.min(10.2,(isFinite(a.duration)&&a.duration)||cur.meta.dur||10)+1.8;
+    await new Promise(res=>{const tick=()=>{paint();const el=(performance.now()-start)/1000;if(a.currentTime>=10.2)a.pause();if(el>=total){res();return;}requestAnimationFrame(tick);};tick();});
+    mr.stop();await done;a.pause();ac.close();
+    const type=(mr.mimeType||mt||'video/webm').split(';')[0],ext=type.includes('mp4')?'mp4':'webm';
+    const file=new File([new Blob(ch,{type})],`photowhisper.${ext}`,{type});
+    if(!dl&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});toast(t('videoShare'),4000);}catch(e){}}
+    else await saveBlob(file);
+  }catch(e){toast(t('videoFail'),4200);}
+  btn.disabled=false;btn.textContent=t('video');draw(0,false);
+};
+
+/* ================= 시작 ================= */
+applyLang();
+printHome();
+</script>
+
+</body>
+</html>
