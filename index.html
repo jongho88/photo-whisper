@@ -226,9 +226,10 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
       </div>
       <div class="actions">
         <button class="btn wide" id="playBtn"></button>
+        <button class="btn ghost" id="mailAgain" data-t="sendMail"></button>
         <button class="btn ghost" id="videoBtn" data-t="video"></button>
         <button class="btn ghost" id="openOther" data-t="openOther"></button>
-        <button class="btn ghost wide" id="meToo" data-t="meToo"></button>
+        <button class="btn ghost" id="meToo" data-t="meToo"></button>
       </div>
     </div>
   </section>
@@ -242,7 +243,7 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
 
 <script>
 const $=id=>document.getElementById(id);
-const APP_VERSION='1.5',APP_DATE='2026.12.02';
+const APP_VERSION='1.6',APP_DATE='2026.12.02';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function toast(msg,ms=2800){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms);}
 
@@ -480,7 +481,7 @@ $('printBtn').onclick=async()=>{
     toast(t('sizeNote',{p:Math.round(made.jpgSize/1024),a:Math.max(1,Math.round(made.audioSize/1024))}));},900);
 };
 $('makeAgain').onclick=()=>{resetDraft();show('make');};
-$('previewIt').onclick=async()=>{const r=await unpackVoicePhoto(made.file);show('play');await openUnpacked(r);};
+$('previewIt').onclick=async()=>{const r=await unpackVoicePhoto(made.file);show('play');await openUnpacked(r,made.file);};
 
 /* ================= 저장·보내기 ================= */
 let dl=null;(async()=>{try{if(window.claude?.use)dl=await window.claude.use('downloads');}catch(e){}})();
@@ -497,15 +498,17 @@ function mailBody(from){
 `[한국어] 듣는 방법\n1. 첨부된 사진을 길게 눌러 "이미지 저장"\n2. ${url} 을 열고 "받은 소리사진 열기" → 그 사진 고르기\n\n`+
 `[English] How to listen\n1. Press and hold the attached photo and choose "Save Image"\n2. Open ${url}, tap "Open a voice photo" and pick that photo`;
 }
-$('sendMail').onclick=async()=>{
-  const from=made.meta.from||'Photo Whisper',subject=t('mailSubject',{from}),body=mailBody(from);
+async function sendByEmail(file,fromName){
+  const from=fromName||'Photo Whisper',subject=t('mailSubject',{from}),body=mailBody(from);
   toast(t('howSend2'),7000);
-  if(!window.claude?.use&&navigator.canShare&&navigator.canShare({files:[made.file]})){
-    try{await navigator.share({files:[made.file],title:subject,text:body});return;}catch(e){if(e.name==='AbortError')return;}
+  if(!window.claude?.use&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:subject,text:body});return;}catch(e){if(e.name==='AbortError')return;}
   }
-  const ok=await saveBlob(made.file);
+  const ok=await saveBlob(file);
   if(ok&&!window.claude?.use){toast(t('mailFallback'),5000);location.href=`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;}
-};
+}
+$('sendMail').onclick=()=>sendByEmail(made.file,made.meta.from);
+$('mailAgain').onclick=()=>{if(cur?.file&&cur.audio)sendByEmail(cur.file,cur.meta.from);};
 
 /* ================= 받은 소리사진 열기 ================= */
 $('goOpen').onclick=()=>{resetOpen();show('play');};
@@ -518,16 +521,16 @@ const dz=$('dropZone');
 ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('over');}));
 dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)openFile(f);});
 $('trySample').onclick=async()=>openFile(await sampleFile());
-async function openFile(f){const r=await unpackVoicePhoto(f);if(r.bad){toast(t('badFile'));return;}show('play');openUnpacked(r);}
+async function openFile(f){const r=await unpackVoicePhoto(f);if(r.bad){toast(t('badFile'));return;}show('play');openUnpacked(r,f);}
 
 let pendingVideo=null;
 let cur=null,bmp=null,audio=null,raf=0,playing=false,t0=0,analyser=null,ab=null,actxV=null,srcNode=null,level=0;
 const pc=$('pc'),px=pc.getContext('2d');
 const motes=Array.from({length:26},()=>({x:Math.random(),y:Math.random(),r:.4+Math.random()*1.4,s:.15+Math.random()*.4,p:Math.random()*6}));
-async function openUnpacked(r){
+async function openUnpacked(r,file){
   stopPlayback();
   bmp=await createImageBitmap(r.jpeg).catch(()=>null);if(!bmp){toast(t('badFile'));return;}
-  cur={audio:r.audio||null,meta:r.meta||{}};pendingVideo=null;$('videoBtn').textContent=t('video');
+  cur={audio:r.audio||null,meta:r.meta||{},file:file||null};pendingVideo=null;$('videoBtn').textContent=t('video');
   if(!cur.meta.rect)cur.meta.rect={x:bmp.width*PAD/PW,y:bmp.width*PAD/PW,w:bmp.width*(PW-PAD*2)/PW,h:bmp.width*PH/PW};
   pc.width=bmp.width;pc.height=bmp.height;
   $('openBox').hidden=true;$('playBox').hidden=false;
@@ -540,7 +543,7 @@ async function openUnpacked(r){
 function paintPlayer(){
   if(!cur)return;
   $('fromLine').textContent=cur.meta.from?t('fromWho',{from:cur.meta.from}):'';
-  $('playBtn').textContent=playing?t('stop'):t('play');$('playBtn').disabled=!cur.audio;
+  $('playBtn').textContent=playing?t('stop'):t('play');$('playBtn').disabled=!cur.audio;$('mailAgain').disabled=!(cur.audio&&cur.file);
   if(pendingVideo){$('videoBtn').textContent=t('videoReady');}
   else if($('videoBtn').textContent!==t('makingVideo')){$('videoBtn').disabled=!cur.audio;$('videoBtn').textContent=t('video');}
   $('noVoice').textContent=t('noVoiceMsg');
