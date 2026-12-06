@@ -247,7 +247,7 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
 
 <script>
 const $=id=>document.getElementById(id);
-const APP_VERSION='2.1',APP_DATE='2026.12.06';
+const APP_VERSION='2.2',APP_DATE='2026.12.06';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function toast(msg,ms=2800){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms);}
 
@@ -271,7 +271,7 @@ ko:{lead:'사진 한 장에 10초의 목소리를.\n평소에 못 했던 말을 
  saved:'파일로 저장했어요',savedHint:'공유 화면에서 "파일에 저장"을 고르세요',saveFail:'이 화면에서는 저장할 수 없어요. 사파리나 크롬에서 열어 주세요.',
  mailSubject:'{from}의 소리사진이 도착했어요',
  mailFallback:'메일 앱이 열리면 방금 저장된 사진을 직접 첨부해 주세요.',badFile:'이 파일은 열 수 없어요. 메일로 받은 .jpg 사진을 골라 주세요.',sizeNote:'사진 {p}KB + 목소리 {a}KB',
- cantPlay:'이 기기에서 재생할 수 없는 소리 형식이에요.',sampleCap:'우리의 바닷가',sampleFrom:'Photo Whisper'},
+ cantPlay:'이 기기에서 재생할 수 없는 소리 형식이에요.',sampleCap:'아루바의 해변',sampleFrom:'Photo Whisper'},
 en:{lead:'Ten seconds of your voice inside one photo.\nSay what you never quite said, and send it as a picture.',make:'Make a voice photo',open:'Open a voice photo',back:'← Home',home:'← Home',
  makeTitle:'New voice photo',s1:'1. Choose a photo',pickPhoto:'Tap to choose a photo',s2:'2. Record your voice',max10:'up to 10 seconds',pickAudio:'Choose an audio file',
  recIdle:'Tap the button and speak. It stops by itself at 10 seconds.',recOn:'Listening… tap again when you are done.',recShort:'Too short. Tap and try again.',
@@ -290,7 +290,7 @@ en:{lead:'Ten seconds of your voice inside one photo.\nSay what you never quite 
  saved:'Saved as a file',savedHint:'Choose "Save to Files" on the share sheet',saveFail:'Saving is not available here. Open the app in Safari or Chrome.',
  mailSubject:'A voice photo from {from}',
  mailFallback:'When your mail app opens, attach the photo that was just saved.',badFile:'This file cannot be opened. Choose the .jpg photo from the email.',sizeNote:'photo {p}KB + voice {a}KB',
- cantPlay:'This device cannot play this audio format.',sampleCap:'Our beach',sampleFrom:'Photo Whisper'}};
+ cantPlay:'This device cannot play this audio format.',sampleCap:'Aruba Beach',sampleFrom:'Photo Whisper'}};
 let lang=(()=>{try{const s=localStorage.getItem('pw_lang');if(s)return s;}catch(e){}return (navigator.language||'ko').toLowerCase().startsWith('ko')?'ko':'en';})();
 function t(k,vars){let s=(T[lang][k]??T.ko[k]??k);if(vars)for(const v in vars)s=s.replaceAll('{'+v+'}',vars[v]);return s;}
 function applyLang(){
