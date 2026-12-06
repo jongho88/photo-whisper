@@ -60,8 +60,9 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
 .printer .led.busy{animation:blink .4s steps(2) infinite}
 @keyframes blink{50%{opacity:.2}}
 .printer .brand{position:absolute;left:0;right:0;bottom:32px;text-align:center;font-family:var(--hand);font-size:1.7rem;color:var(--muted)}
-.printer .grill{position:absolute;left:28px;top:28px;display:grid;grid-template-columns:repeat(4,6px);gap:5px}
-.printer .grill i{width:6px;height:6px;border-radius:50%;background:var(--printer-edge)}
+.printer .flags{position:absolute;left:14px;top:12px;display:flex;gap:4px;border:0;background:none;cursor:pointer;padding:6px;border-radius:12px;min-height:44px;align-items:center}
+.printer .flags span{font-size:24px;line-height:1;opacity:.35;filter:grayscale(.7);transition:opacity .2s,filter .2s,transform .2s}
+.printer .flags span.on{opacity:1;filter:none;transform:scale(1.08)}
 
 /* home */
 .home{text-align:center}
@@ -125,7 +126,6 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
 
   <!-- 첫 화면 -->
   <section class="view home" id="v-home">
-    <div class="top"><span></span><button class="lang" id="langBtn">English</button></div>
     <div class="printer-stage" id="homeStage"></div>
     <div class="intro">
       <h1 class="wordmark">Photo Whisper</h1>
@@ -247,7 +247,7 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
 
 <script>
 const $=id=>document.getElementById(id);
-const APP_VERSION='1.9',APP_DATE='2026.12.06';
+const APP_VERSION='2.1',APP_DATE='2026.12.06';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function toast(msg,ms=2800){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms);}
 
@@ -296,14 +296,15 @@ function t(k,vars){let s=(T[lang][k]??T.ko[k]??k);if(vars)for(const v in vars)s=
 function applyLang(){
   document.documentElement.lang=lang;
   document.querySelectorAll('[data-t]').forEach(el=>{const s=t(el.dataset.t);if(s.includes('\n')){el.textContent='';s.split('\n').forEach((p,i)=>{if(i)el.append(document.createElement('br'));el.append(p);});}else el.textContent=s;});
-  $('langBtn').textContent=lang==='ko'?'English':'한국어';
+  paintFlags();
   if(!$('capIn').dataset.touched)$('capIn').value=t('capDefault');
   if(!$('fromIn').dataset.touched)$('fromIn').value=t('fromDefault');
   $('playRec').textContent=recAudio?t('stop'):t('listen');
   if(!rec||rec.state!=='recording')$('recNote').textContent=draft.audio?t('recDone'):t('recIdle');
   checkPrint();if(cur)paintPlayer();
 }
-$('langBtn').onclick=()=>{lang=lang==='ko'?'en':'ko';try{localStorage.setItem('pw_lang',lang)}catch(e){};applyLang();};
+function paintFlags(){const b=$('langBtn');if(!b)return;b.querySelectorAll('span').forEach(x=>x.classList.toggle('on',x.dataset.l===lang));b.setAttribute('aria-label',lang==='ko'?'Switch to English':'한국어로 바꾸기');}
+document.addEventListener('click',e=>{if(!e.target.closest('#langBtn'))return;lang=lang==='ko'?'en':'ko';try{localStorage.setItem('pw_lang',lang)}catch(e){};applyLang();printHome();});
 ['capIn','fromIn'].forEach(id=>$(id).addEventListener('input',()=>$(id).dataset.touched='1'));
 
 /* ================= 화면 이동 ================= */
@@ -417,9 +418,9 @@ async function sampleFile(){
 }
 
 /* ================= 프린터 ================= */
-function buildPrinter(stage,imgURL,rect,dims={w:CW,h:CH}){
+function buildPrinter(stage,imgURL,rect,dims={w:CW,h:CH},withFlags=false){
   stage.innerHTML=`<div class="print-clip"><div class="print-photo"><div class="pic"><img alt=""><div class="develop"></div></div></div></div>
-  <div class="printer"><div class="grill">${'<i></i>'.repeat(8)}</div><span class="led"></span><div class="brand">Photo Whisper</div></div>`;
+  <div class="printer">${withFlags?'<button class="flags" id="langBtn"><span data-l="ko">🇰🇷</span><span data-l="en">🇺🇸</span></button>':''}<span class="led"></span><div class="brand">Photo Whisper</div></div>`;
   stage.querySelector('img').src=imgURL;
   const dev=stage.querySelector('.develop');
   Object.assign(dev.style,{left:rect.x/dims.w*100+'%',top:rect.y/dims.h*100+'%',width:rect.w/dims.w*100+'%',height:rect.h/dims.h*100+'%'});
@@ -440,7 +441,7 @@ function runPrint({photo,dev,led},{sound=false}={}){
     {transform:'translateY(42%)',offset:.52},{transform:'translateY(14%)',offset:.78},{transform:'translateY(10%)',offset:.85},{transform:'translateY(0)'}],
     {duration:2300,easing:'linear',fill:'forwards'}).finished.then(()=>{led.classList.remove('busy');return dev.animate([{opacity:1},{opacity:0}],{duration:1600,easing:'ease-out',fill:'forwards'}).finished;});
 }
-async function printHome(sound=false){await sampleFile();runPrint(buildPrinter($('homeStage'),sampleCache.cardUrl,sampleCache.rect),{sound});}
+async function printHome(sound=false){await sampleFile();const parts=buildPrinter($('homeStage'),sampleCache.cardUrl,sampleCache.rect,undefined,true);paintFlags();runPrint(parts,{sound});}
 
 /* ================= 만들기 ================= */
 let draft={};
