@@ -53,8 +53,6 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
 .print-photo .pic{position:relative;box-shadow:0 10px 22px -12px rgba(10,20,40,.55);border-radius:2px;overflow:hidden;line-height:0}
 .print-photo img{width:100%;display:block}
 .develop{position:absolute;background:#e9e6df;pointer-events:none}
-.print-photo{transform-origin:50% 100%}
-.curl{position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(to bottom,rgba(255,255,255,.38),rgba(255,255,255,0) 32%,rgba(0,0,0,0) 62%,rgba(0,0,0,.22))}
 .printer{position:relative;z-index:2;height:146px;border-radius:26px 26px 30px 30px;background:var(--printer);
   border:1px solid var(--printer-edge);box-shadow:0 18px 30px -18px rgba(20,30,50,.45), inset 0 -6px 0 rgba(0,0,0,.05)}
 .printer::before{content:"";position:absolute;left:38px;right:38px;top:-5px;height:12px;border-radius:6px;background:var(--ink);opacity:.85}
@@ -249,7 +247,7 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
 
 <script>
 const $=id=>document.getElementById(id);
-const APP_VERSION='2.0',APP_DATE='2026.12.06';
+const APP_VERSION='1.9',APP_DATE='2026.12.06';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function toast(msg,ms=2800){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms);}
 
@@ -420,7 +418,7 @@ async function sampleFile(){
 
 /* ================= 프린터 ================= */
 function buildPrinter(stage,imgURL,rect,dims={w:CW,h:CH}){
-  stage.innerHTML=`<div class="print-clip"><div class="print-photo"><div class="pic"><img alt=""><div class="develop"></div><div class="curl"></div></div></div></div>
+  stage.innerHTML=`<div class="print-clip"><div class="print-photo"><div class="pic"><img alt=""><div class="develop"></div></div></div></div>
   <div class="printer"><div class="grill">${'<i></i>'.repeat(8)}</div><span class="led"></span><div class="brand">Photo Whisper</div></div>`;
   stage.querySelector('img').src=imgURL;
   const dev=stage.querySelector('.develop');
@@ -435,28 +433,12 @@ function printSound(dur){
     g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(.06,tt+.05);g.gain.setValueAtTime(.06,tt+dur-.1);g.gain.linearRampToValueAtTime(0,tt+dur);
     o.connect(f);f.connect(g);g.connect(actx.destination);o.start(tt);lfo.start(tt);o.stop(tt+dur);lfo.stop(tt+dur);}catch(e){}
 }
-// 실제 프린터처럼: 끊어서 밀려 나오며 위아래·좌우로 떨리고, 나오는 동안 뒤로 휘었다가 펴져요
-function printFrames(){
-  const f=[],N=56,steps=6;
-  for(let i=0;i<=N;i++){
-    const p=i/N,st=Math.min(steps-1,Math.floor(p*steps)),fr=p*steps-st,feed=Math.min(1,(st+Math.min(1,fr*1.5))/steps);
-    const y=100*(1-feed),out=feed,moving=fr<.67&&p<1,shake=(moving?1:.35)*(1-p*.5);
-    const tx=Math.sin(i*2.7)*1.4*shake,jy=(i%2?.45:-.45)*shake,rz=Math.sin(i*1.9)*.8*shake,bend=17*Math.sin(Math.PI*out);
-    f.push({transform:`perspective(650px) translateX(${tx.toFixed(2)}px) translateY(${(y+jy).toFixed(2)}%) rotateZ(${rz.toFixed(2)}deg) rotateX(${bend.toFixed(2)}deg)`,offset:p});
-  }
-  f[N]={transform:'perspective(650px) translateX(0) translateY(0) rotateZ(0) rotateX(0)',offset:1};
-  return f;
-}
 function runPrint({photo,dev,led},{sound=false}={}){
-  const curl=photo.querySelector('.curl');
   if(reduceMotion){photo.style.transform='translateY(0)';dev.style.opacity=0;return Promise.resolve();}
-  led.classList.add('busy');if(sound)printSound(2.5);
-  curl&&curl.animate([{opacity:0},{opacity:.9,offset:.45},{opacity:.6,offset:.8},{opacity:0}],{duration:2500,fill:'forwards'});
-  return photo.animate(printFrames(),{duration:2500,easing:'linear',fill:'forwards'}).finished
-    .then(()=>photo.animate([ // 다 나오면 "톡" 하고 펴지며 자리 잡기
-      {transform:'perspective(650px) rotateX(0deg)'},{transform:'perspective(650px) rotateX(-5deg) translateY(-1%)',offset:.35},
-      {transform:'perspective(650px) rotateX(2deg)',offset:.7},{transform:'perspective(650px) rotateX(0deg)'}],{duration:520,easing:'ease-out',fill:'forwards'}).finished)
-    .then(()=>{led.classList.remove('busy');return dev.animate([{opacity:1},{opacity:0}],{duration:1600,easing:'ease-out',fill:'forwards'}).finished;});
+  led.classList.add('busy');if(sound)printSound(2.3);
+  return photo.animate([{transform:'translateY(100%)'},{transform:'translateY(78%)',offset:.15},{transform:'translateY(74%)',offset:.22},{transform:'translateY(46%)',offset:.45},
+    {transform:'translateY(42%)',offset:.52},{transform:'translateY(14%)',offset:.78},{transform:'translateY(10%)',offset:.85},{transform:'translateY(0)'}],
+    {duration:2300,easing:'linear',fill:'forwards'}).finished.then(()=>{led.classList.remove('busy');return dev.animate([{opacity:1},{opacity:0}],{duration:1600,easing:'ease-out',fill:'forwards'}).finished;});
 }
 async function printHome(sound=false){await sampleFile();runPrint(buildPrinter($('homeStage'),sampleCache.cardUrl,sampleCache.rect),{sound});}
 
