@@ -247,7 +247,7 @@ h2{font-family:var(--display);font-size:1.3rem;margin:0}
 
 <script>
 const $=id=>document.getElementById(id);
-const APP_VERSION='1.8',APP_DATE='2026.12.02';
+const APP_VERSION='1.9',APP_DATE='2026.12.06';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function toast(msg,ms=2800){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms);}
 
@@ -335,18 +335,45 @@ const PW=1080,PAD=60,PH=1200,FOOT=300,PHT=PAD+PH+FOOT;
 async function fontReady(){try{await Promise.race([document.fonts.load('80px "Nanum Pen Script"'),new Promise(r=>setTimeout(r,2500))]);}catch(e){}}
 function coverDraw(ctx,img,x,y,w,h){const ir=img.width/img.height,r=w/h;let sw,sh,sx,sy;if(ir>r){sh=img.height;sw=sh*r;sx=(img.width-sw)/2;sy=0;}else{sw=img.width;sh=sw/r;sx=0;sy=(img.height-sh)/2;}ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);}
 function waveMark(ctx,x,y,s,color){ctx.strokeStyle=color;ctx.lineWidth=s*.11;ctx.lineCap='round';[.35,.7,1,.7,.45].forEach((h,i)=>{const cx=x+i*s*.24;ctx.beginPath();ctx.moveTo(cx,y-h*s*.5);ctx.lineTo(cx,y+h*s*.5);ctx.stroke();});}
+// 저장되는 사진: 짙은 남색 배경 위에 살짝 기울어진 폴라로이드
+const FW=1200,FH=1500,CW=900,CB=46,CPW=808,CPH=1010,CBOT=238,CH=CB+CPH+CBOT,CANG=-0.035;
+function grain(x,w,h,n,dark,light){for(let i=0;i<n;i++){const a=Math.random();x.fillStyle=a<.5?dark:light;x.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*1.4,1+Math.random()*1.4);}}
+function filmTone(c){ // 즉석 사진 색감: 검정은 살짝 뜨고, 채도는 살짝 낮게, 따뜻하게
+  const x=c.getContext('2d');try{const d=x.getImageData(0,0,c.width,c.height),a=d.data;
+  for(let i=0;i<a.length;i+=4){let r=a[i],g=a[i+1],b=a[i+2];const y=r*.299+g*.587+b*.114;
+    r=y+(r-y)*.86;g=y+(g-y)*.86;b=y+(b-y)*.86;
+    r=16+r*.91+7;g=14+g*.91+2;b=18+b*.88-4;
+    a[i]=r>255?255:r;a[i+1]=g>255?255:g;a[i+2]=b<0?0:b>255?255:b;}
+  x.putImageData(d,0,0);}catch(e){}
+}
 async function composePolaroid(img,caption,from){
   await fontReady();
-  const c=document.createElement('canvas');c.width=PW;c.height=PHT;const x=c.getContext('2d');
-  x.fillStyle='#fbfaf7';x.fillRect(0,0,PW,PHT);
-  coverDraw(x,img,PAD,PAD,PW-PAD*2,PH);
-  x.fillStyle='rgba(0,0,0,.04)';x.fillRect(PAD,PAD+PH,PW-PAD*2,2);
-  x.fillStyle='#2b2b2b';x.textBaseline='middle';
-  let fs=86;x.font=`${fs}px "Nanum Pen Script", cursive`;while(x.measureText(caption).width>PW-PAD*2-150&&fs>48){fs-=4;x.font=`${fs}px "Nanum Pen Script", cursive`;}
-  x.fillText(caption,PAD+10,PAD+PH+FOOT*.40);
-  if(from){x.font='56px "Nanum Pen Script", cursive';x.fillStyle='#6a6a6a';x.textAlign='right';x.fillText('— '+from,PW-PAD-10,PAD+PH+FOOT*.74);x.textAlign='left';}
-  waveMark(x,PW-PAD-112,PAD+PH+FOOT*.38,64,'#9a9a9a');
-  return {canvas:c,rect:{x:PAD,y:PAD,w:PW-PAD*2,h:PH}};
+  // 카드(폴라로이드 한 장)
+  const card=document.createElement('canvas');card.width=CW;card.height=CH;const x=card.getContext('2d');
+  x.fillStyle='#f4f0e6';x.fillRect(0,0,CW,CH);
+  let g=x.createLinearGradient(0,0,CW,CH);g.addColorStop(0,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(120,100,70,.06)');x.fillStyle=g;x.fillRect(0,0,CW,CH);
+  grain(x,CW,CH,9000,'rgba(90,70,40,.05)','rgba(255,255,255,.35)');
+  const ph=document.createElement('canvas');ph.width=CPW;ph.height=CPH;coverDraw(ph.getContext('2d'),img,0,0,CPW,CPH);filmTone(ph);
+  x.drawImage(ph,CB,CB);
+  // 사진 칸 안쪽 그림자 (종이에 살짝 눌린 느낌)
+  const edge=(x0,y0,x1,y1,rx,ry,rw,rh)=>{const e=x.createLinearGradient(x0,y0,x1,y1);e.addColorStop(0,'rgba(0,0,0,.22)');e.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=e;x.fillRect(rx,ry,rw,rh);};
+  edge(0,CB,0,CB+14,CB,CB,CPW,14);edge(CB,0,CB+10,0,CB,CB,10,CPH);edge(CB+CPW,0,CB+CPW-8,0,CB+CPW-8,CB,8,CPH);edge(0,CB+CPH,0,CB+CPH-6,CB,CB+CPH-6,CPW,6);
+  x.strokeStyle='rgba(60,45,25,.16)';x.lineWidth=1.5;x.strokeRect(CB+.75,CB+.75,CPW-1.5,CPH-1.5);
+  // 남색 펜 손글씨
+  x.textBaseline='middle';x.fillStyle='rgba(30,44,96,.92)';
+  let fs=74;x.font=`${fs}px "Nanum Pen Script", cursive`;while(x.measureText(caption).width>CPW-120&&fs>42){fs-=4;x.font=`${fs}px "Nanum Pen Script", cursive`;}
+  x.save();x.translate(CB+8,CB+CPH+CBOT*.40);x.rotate(-.012);x.fillText(caption,0,0);x.restore();
+  if(from){x.font='48px "Nanum Pen Script", cursive';x.fillStyle='rgba(30,44,96,.7)';x.textAlign='right';x.fillText('— '+from,CB+CPW-8,CB+CPH+CBOT*.74);x.textAlign='left';}
+  waveMark(x,CB+CPW-92,CB+CPH+CBOT*.38,52,'rgba(30,44,96,.45)');
+  // 배경 + 그림자 + 기울여 놓기
+  const c=document.createElement('canvas');c.width=FW;c.height=FH;const y=c.getContext('2d');
+  g=y.createRadialGradient(FW*.5,FH*.42,60,FW*.5,FH*.5,FH*.75);g.addColorStop(0,'#263559');g.addColorStop(.6,'#18223d');g.addColorStop(1,'#0d1426');y.fillStyle=g;y.fillRect(0,0,FW,FH);
+  grain(y,FW,FH,14000,'rgba(0,0,0,.18)','rgba(255,255,255,.035)');
+  const cx=FW/2,cy=FH/2+6;
+  y.save();y.translate(cx,cy);y.rotate(CANG);
+  y.shadowColor='rgba(0,0,0,.55)';y.shadowBlur=60;y.shadowOffsetX=10;y.shadowOffsetY=26;y.fillStyle='#f4f0e6';y.fillRect(-CW/2,-CH/2,CW,CH);
+  y.shadowColor='transparent';y.drawImage(card,-CW/2,-CH/2);y.restore();
+  return {canvas:c,cardCanvas:card,rect:{x:CB,y:CB,w:CPW,h:CPH},card:{cx,cy,w:CW,h:CH,angle:CANG}};
 }
 function canvasBlob(c,type='image/jpeg',q=.88){return new Promise(r=>c.toBlob(r,type,q));}
 
@@ -382,19 +409,20 @@ async function samplePhoto(){ // 첫 화면 사진 (sample.jpg), 못 불러오�
 }
 async function sampleFile(){
   if(sampleCache&&sampleCache.lang===lang)return sampleCache.file;
-  const {canvas,rect}=await composePolaroid(await samplePhoto(),t('sampleCap'),t('sampleFrom'));
+  const {canvas,cardCanvas,rect,card}=await composePolaroid(await samplePhoto(),t('sampleCap'),t('sampleFrom'));
   const jpg=await canvasBlob(canvas);
-  const blob=await packVoicePhoto(jpg,sampleMelodyWav(),{v:1,from:t('sampleFrom'),caption:t('sampleCap'),motion:'glow',dur:6.2,audioType:'audio/wav',rect,sample:true});
-  const file=new File([blob],'photowhisper-sample.jpg',{type:'image/jpeg'});sampleCache={lang,file,rect,url:URL.createObjectURL(jpg)};return file;
+  const blob=await packVoicePhoto(jpg,sampleMelodyWav(),{v:2,from:t('sampleFrom'),caption:t('sampleCap'),motion:'glow',dur:6.2,audioType:'audio/wav',rect,card,sample:true});
+  const file=new File([blob],'photowhisper-sample.jpg',{type:'image/jpeg'});
+  sampleCache={lang,file,rect,cardUrl:URL.createObjectURL(await canvasBlob(cardCanvas,'image/jpeg',.9))};return file;
 }
 
 /* ================= 프린터 ================= */
-function buildPrinter(stage,imgURL,rect){
+function buildPrinter(stage,imgURL,rect,dims={w:CW,h:CH}){
   stage.innerHTML=`<div class="print-clip"><div class="print-photo"><div class="pic"><img alt=""><div class="develop"></div></div></div></div>
   <div class="printer"><div class="grill">${'<i></i>'.repeat(8)}</div><span class="led"></span><div class="brand">Photo Whisper</div></div>`;
   stage.querySelector('img').src=imgURL;
   const dev=stage.querySelector('.develop');
-  Object.assign(dev.style,{left:rect.x/PW*100+'%',top:rect.y/PHT*100+'%',width:rect.w/PW*100+'%',height:rect.h/PHT*100+'%'});
+  Object.assign(dev.style,{left:rect.x/dims.w*100+'%',top:rect.y/dims.h*100+'%',width:rect.w/dims.w*100+'%',height:rect.h/dims.h*100+'%'});
   return {photo:stage.querySelector('.print-photo'),dev,led:stage.querySelector('.led')};
 }
 let actx=null;
@@ -412,7 +440,7 @@ function runPrint({photo,dev,led},{sound=false}={}){
     {transform:'translateY(42%)',offset:.52},{transform:'translateY(14%)',offset:.78},{transform:'translateY(10%)',offset:.85},{transform:'translateY(0)'}],
     {duration:2300,easing:'linear',fill:'forwards'}).finished.then(()=>{led.classList.remove('busy');return dev.animate([{opacity:1},{opacity:0}],{duration:1600,easing:'ease-out',fill:'forwards'}).finished;});
 }
-async function printHome(sound=false){await sampleFile();runPrint(buildPrinter($('homeStage'),sampleCache.url,sampleCache.rect),{sound});}
+async function printHome(sound=false){await sampleFile();runPrint(buildPrinter($('homeStage'),sampleCache.cardUrl,sampleCache.rect),{sound});}
 
 /* ================= 만들기 ================= */
 let draft={};
@@ -476,15 +504,15 @@ $('printBtn').onclick=async()=>{
   const btn=$('printBtn');btn.disabled=true;
   const caption=$('capIn').value.trim(),from=$('fromIn').value.trim();
   const ov=$('printOverlay');ov.hidden=false;$('printMsg').textContent=t('printing');
-  const {canvas,rect}=await composePolaroid(draft.photo,caption,from);
+  const {canvas,cardCanvas,rect,card}=await composePolaroid(draft.photo,caption,from);
   const jpg=await canvasBlob(canvas);
-  const meta={v:1,from,caption,motion:draft.motion,dur:+draft.dur.toFixed(2),audioType:draft.audioType,rect,created:new Date().toISOString()};
+  const meta={v:2,from,caption,motion:draft.motion,dur:+draft.dur.toFixed(2),audioType:draft.audioType,rect,card,created:new Date().toISOString()};
   const blob=await packVoicePhoto(jpg,draft.audio,meta);
   const d=new Date(),p=n=>String(n).padStart(2,'0');
   const file=new File([blob],`photowhisper-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.jpg`,{type:'image/jpeg'});
-  const url=URL.createObjectURL(jpg);
+  const url=URL.createObjectURL(jpg),cardUrl=URL.createObjectURL(await canvasBlob(cardCanvas,'image/jpeg',.9));
   made={file,url,rect,meta,jpgSize:jpg.size,audioSize:draft.audio.size};
-  await runPrint(buildPrinter($('overlayStage'),url,rect),{sound:true});
+  await runPrint(buildPrinter($('overlayStage'),cardUrl,rect),{sound:true});
   $('printMsg').textContent=t('printed');
   setTimeout(()=>{ov.hidden=true;$('doneImg').src=url;show('done');btn.disabled=false;
     toast(t('sizeNote',{p:Math.round(made.jpgSize/1024),a:Math.max(1,Math.round(made.audioSize/1024))}));},900);
@@ -537,9 +565,9 @@ let cur=null,bmp=null,audio=null,raf=0,playing=false,t0=0,analyser=null,ab=null,
 const pc=$('pc'),px=pc.getContext('2d');
 const petals=Array.from({length:24},()=>({x:Math.random(),y:Math.random()*1.2-.2,s:.6+Math.random()*.8,v:.05+Math.random()*.06,ph:Math.random()*6.28,rot:Math.random()*6.28}));
 const flakes=Array.from({length:70},()=>({x:Math.random(),y:Math.random()*1.2-.2,r:.3+Math.random()*.9,v:.04+Math.random()*.07,ph:Math.random()*6.28}));
-function grayCrop(){ // 흑백 사진을 한 번만 만들어 둬요
-  if(cur.gray)return cur.gray;const rc=cur.meta.rect,c=document.createElement('canvas');c.width=Math.round(rc.w);c.height=Math.round(rc.h);
-  const g=c.getContext('2d');g.drawImage(bmp,rc.x,rc.y,rc.w,rc.h,0,0,c.width,c.height);
+function grayFull(){ // 흑백 그림을 한 번만 만들어 둬요
+  if(cur.gray)return cur.gray;const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;
+  const g=c.getContext('2d');g.drawImage(bmp,0,0);
   try{const d=g.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){const y=a[i]*.299+a[i+1]*.587+a[i+2]*.114;a[i]=a[i+1]=a[i+2]=y;}g.putImageData(d,0,0);}catch(e){}
   return cur.gray=c;
 }
@@ -549,10 +577,11 @@ async function openUnpacked(r,file){
   bmp=await createImageBitmap(r.jpeg).catch(()=>null);if(!bmp){toast(t('badFile'));return;}
   cur={audio:r.audio||null,meta:r.meta||{},file:file||null};pendingVideo=null;$('videoBtn').textContent=t('video');
   if(!cur.meta.rect)cur.meta.rect={x:bmp.width*PAD/PW,y:bmp.width*PAD/PW,w:bmp.width*(PW-PAD*2)/PW,h:bmp.width*PH/PW};
+  if(!cur.meta.card)cur.meta.card={cx:bmp.width/2,cy:bmp.height/2,w:bmp.width,h:bmp.height,angle:0}; // 예전 파일은 기울기 없음
   pc.width=bmp.width;pc.height=bmp.height;
   $('openBox').hidden=true;$('playBox').hidden=false;
   $('noVoice').hidden=!r.noVoice;$('noVoice').textContent=t('noVoiceMsg');
-  const rc=cur.meta.rect;Object.assign($('hint').style,{left:(rc.x+rc.w-14*bmp.width/PW)/bmp.width*100+'%',top:(rc.y+rc.h-14*bmp.width/PW)/bmp.height*100+'%'});
+  const rc=cur.meta.rect,[hx,hy]=cardToImg(rc.x+rc.w-14,rc.y+rc.h-14);Object.assign($('hint').style,{left:hx/bmp.width*100+'%',top:hy/bmp.height*100+'%'});
   $('hint').hidden=!cur.audio;
   paintPlayer();draw(0,false);
   if(!cur.audio)$('playBox').scrollIntoView({block:'start'});
@@ -567,25 +596,29 @@ function paintPlayer(){
 }
 function readLevel(){if(!analyser)return playing?.35+.3*Math.abs(Math.sin(performance.now()/180)):0;
   analyser.getByteTimeDomainData(ab);let s=0;for(let i=0;i<ab.length;i++){const v=(ab[i]-128)/128;s+=v*v;}return Math.min(1,Math.sqrt(s/ab.length)*4);}
+function cardToImg(lx,ly){const cd=cur.meta.card,a=cd.angle,X=lx-cd.w/2,Y=ly-cd.h/2;return [cd.cx+X*Math.cos(a)-Y*Math.sin(a),cd.cy+X*Math.sin(a)+Y*Math.cos(a)];}
 function drawScene(ctx,W,H,tm,live,lv){
-  // 전체 폴라로이드를 그린 뒤, 사진 칸만 움직임을 줘요
-  ctx.drawImage(bmp,0,0,W,H);
+  // 저장된 사진 전체를 그린 뒤, (기울어진) 사진 칸만 움직임을 줘요
+  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(bmp,0,0,W,H);
   if(!live)return;
-  const k=W/bmp.width,rc=cur.meta.rect,rx=rc.x*k,ry=rc.y*k,rw=rc.w*k,rh=rc.h*k,motion=cur.meta.motion||'glow';
-  ctx.save();ctx.beginPath();ctx.rect(rx,ry,rw,rh);ctx.clip();
+  const k=W/bmp.width,rc=cur.meta.rect,cd=cur.meta.card,motion=cur.meta.motion||'glow';
+  const toCard=()=>{ctx.setTransform(k,0,0,k,0,0);ctx.translate(cd.cx,cd.cy);ctx.rotate(cd.angle);ctx.translate(-cd.w/2,-cd.h/2);};
+  const [pcx,pcy]=cardToImg(rc.x+rc.w/2,rc.y+rc.h/2),ca=Math.cos(cd.angle),sa=Math.sin(cd.angle);
+  const rx=rc.x,ry=rc.y,rw=rc.w,rh=rc.h;
+  ctx.save();toCard();ctx.beginPath();ctx.rect(rx,ry,rw,rh);ctx.clip();
   let s=1,oy=0;const el=Math.max(0,tm-t0),dur=Math.max(3,Math.min(10,cur.meta.dur||8)),pr=Math.min(1,el/(dur*850)),ease=1-Math.pow(1-pr,2.2);
   if(motion==='zoom'){const p=Math.min(1,el/11000);s=1+.16*p;oy=-rh*.04*p;}
   if(motion==='breath')s=1.015+lv*.05;
   if(motion==='glow'||motion==='petals'||motion==='snow')s=1+.02*Math.sin(el/2200);
   if(motion==='develop'||motion==='color')s=1+.03*ease;
-  const crop=(src,sx,sy,sw,sh)=>{ctx.translate(rx+rw/2,ry+rh/2+oy);ctx.scale(s,s);ctx.drawImage(src,sx,sy,sw,sh,-rw/2,-rh/2,rw,rh);ctx.setTransform(1,0,0,1,0,0);};
+  const full=src=>{ctx.setTransform(k,0,0,k,0,0);ctx.translate(pcx-oy*sa,pcy+oy*ca);ctx.scale(s,s);ctx.translate(-pcx,-pcy);ctx.drawImage(src,0,0);toCard();};
   if(motion==='color'){
-    const g=grayCrop();crop(g,0,0,g.width,g.height);
+    full(grayFull());
     const R=Math.hypot(rw,rh)*.55*ease,cx=rx+rw/2,cy=ry+rh*.45;
     if(R>1){ // 가운데부터 색이 번져요 (가장자리는 부드럽게 두 번)
-      [[1,.5],[.9,1]].forEach(([f,al])=>{ctx.save();ctx.beginPath();ctx.arc(cx,cy,R*f,0,7);ctx.clip();ctx.globalAlpha=al;crop(bmp,rc.x,rc.y,rc.w,rc.h);ctx.restore();});
+      [[1,.5],[.9,1]].forEach(([f,al])=>{ctx.save();ctx.beginPath();ctx.arc(cx,cy,R*f,0,7);ctx.clip();ctx.globalAlpha=al;full(bmp);ctx.restore();});
     }
-  }else crop(bmp,rc.x,rc.y,rc.w,rc.h);
+  }else full(bmp);
   if(motion==='develop'){
     ctx.fillStyle=`rgba(236,232,222,${(.9*(1-ease)).toFixed(3)})`;ctx.fillRect(rx,ry,rw,rh);
     ctx.fillStyle=`rgba(150,110,70,${(.18*(1-ease)).toFixed(3)})`;ctx.fillRect(rx,ry,rw,rh);
@@ -603,7 +636,7 @@ function drawScene(ctx,W,H,tm,live,lv){
     ctx.globalAlpha=1;
   }
   if(motion==='glow'){
-    const kk=(tm-t0)/1000,lx=rx+rw*(.5+.45*Math.sin(kk*.5)),ly=ry+rh*(.3+.15*Math.cos(kk*.4));
+    const kk=el/1000,lx=rx+rw*(.5+.45*Math.sin(kk*.5)),ly=ry+rh*(.3+.15*Math.cos(kk*.4));
     const g=ctx.createRadialGradient(lx,ly,0,lx,ly,rw*.7);g.addColorStop(0,'rgba(255,214,160,.35)');g.addColorStop(1,'rgba(255,190,140,0)');
     ctx.globalCompositeOperation='screen';ctx.fillStyle=g;ctx.fillRect(rx,ry,rw,rh);
     motes.forEach(m=>{const y=((m.y-kk*m.s*.06)%1+1)%1,x=m.x+Math.sin(kk*.6+m.p)*.02;ctx.fillStyle=`rgba(255,240,210,${.25+.35*Math.abs(Math.sin(kk+m.p))})`;ctx.beginPath();ctx.arc(rx+x*rw,ry+y*rh,m.r*rw/300,0,7);ctx.fill();});
@@ -613,7 +646,7 @@ function drawScene(ctx,W,H,tm,live,lv){
   // 소리 막대
   ctx.fillStyle='rgba(255,255,255,.92)';const bw=rw*.008,gap=rw*.009,bh=rh*.04;
   for(let i=0;i<20;i++){const h=Math.max(bw,bh*lv*(.4+.6*Math.abs(Math.sin(tm/120+i*.8))));ctx.fillRect(rx+rw*.04+i*(bw+gap),ry+rh*.95-h/2,bw,h);}
-  ctx.restore();
+  ctx.restore();ctx.setTransform(1,0,0,1,0,0);
 }
 function draw(tm,live){level=level*.7+readLevel()*.3;drawScene(px,pc.width,pc.height,tm,live,level);}
 function loop(tm){draw(tm,true);if(playing)raf=requestAnimationFrame(loop);}
